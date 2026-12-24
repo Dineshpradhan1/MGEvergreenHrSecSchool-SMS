@@ -68,6 +68,9 @@ export const FEE_CATEGORIES: FeeCategory[] = [
 ];
 
 export const MONTHS_LIST: string[] = [
+  'January',
+  'February',
+  'March',
   'April',
   'May',
   'June',
@@ -77,9 +80,6 @@ export const MONTHS_LIST: string[] = [
   'October',
   'November',
   'December',
-  'January',
-  'February',
-  'March',
   'Annual / One-time',
 ];
 

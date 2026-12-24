@@ -328,11 +328,12 @@ service cloud.firestore {
           'paymentDate', 'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'receiptNo', 'studentId', 'studentName', 'admNo', 'className', 'section',
+          'receiptNo', 'bookReceiptNo', 'studentId', 'studentName', 'admNo', 'className', 'section',
           'session', 'category', 'monthLabel', 'amount', 'discount', 'paymentMode',
           'paymentDate', 'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
         ])
         && isNonEmptyStrMax(data.receiptNo, 40)
+        && isStrMax(data.get('bookReceiptNo', ''), 40)
         && isNonEmptyStrMax(data.studentId, 128)
         && isNonEmptyStrMax(data.studentName, 120)
         && isStrMax(data.admNo, 40)

@@ -217,6 +217,7 @@ export async function recordFeePayment(
   try {
     const ref = await addDoc(collection(db, 'feePayments'), {
       ...payment,
+      bookReceiptNo: (payment.bookReceiptNo || '').trim(),
       amount: Math.max(0, Math.round(Number(payment.amount) || 0)),
       discount: Math.max(0, Math.round(Number(payment.discount) || 0)),
       remarks: payment.remarks.trim(),
@@ -236,6 +237,7 @@ export async function updateFeePayment(
   updates: Pick<
     FeePayment,
     | 'receiptNo'
+    | 'bookReceiptNo'
     | 'studentName'
     | 'admNo'
     | 'className'
@@ -258,6 +260,7 @@ export async function updateFeePayment(
   try {
     await updateDoc(doc(db, 'feePayments', id), {
       receiptNo: updates.receiptNo.trim(),
+      bookReceiptNo: (updates.bookReceiptNo || '').trim(),
       studentName: updates.studentName.trim().toUpperCase(),
       admNo: updates.admNo.trim(),
       className: updates.className,

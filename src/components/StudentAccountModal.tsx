@@ -43,6 +43,7 @@ interface StudentAccountModalProps {
     updates: Pick<
       FeePayment,
       | 'receiptNo'
+      | 'bookReceiptNo'
       | 'studentName'
       | 'admNo'
       | 'className'
@@ -99,8 +100,9 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
 
   // Form state (for both adding and editing)
   const [receiptNo, setReceiptNo] = useState(nextReceiptNo);
+  const [bookReceiptNo, setBookReceiptNo] = useState('');
   const [category, setCategory] = useState<FeeCategory>('Tuition Fee');
-  const [monthLabel, setMonthLabel] = useState('April');
+  const [monthLabel, setMonthLabel] = useState('January');
   const [amount, setAmount] = useState(String(feeStructure.monthlyTuition));
   const [discount, setDiscount] = useState('0');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('Cash');
@@ -110,7 +112,6 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
   const canCreate = role === 'Admin' || role === 'Accountant';
   const canEditDelete = role === 'Admin';
 
-  // Auto-fill fee amount when adding a new entry and changing category
   useEffect(() => {
     if (editingPayment) return;
     if (category === 'Tuition Fee') setAmount(String(feeStructure.monthlyTuition));
@@ -124,9 +125,10 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
   const openAddForm = (presetCategory?: FeeCategory, presetMonth?: string) => {
     setEditingPayment(null);
     setReceiptNo(nextReceiptNo);
+    setBookReceiptNo('');
     const cat = presetCategory ?? 'Tuition Fee';
     setCategory(cat);
-    setMonthLabel(presetMonth ?? (cat === 'Tuition Fee' ? 'April' : 'Annual / One-time'));
+    setMonthLabel(presetMonth ?? (cat === 'Tuition Fee' ? 'January' : 'Annual / One-time'));
     setDiscount('0');
     setPaymentMode('Cash');
     setPaymentDate(new Date().toISOString().slice(0, 10));
@@ -143,6 +145,7 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
   const openEditForm = (payment: FeePayment) => {
     setEditingPayment(payment);
     setReceiptNo(payment.receiptNo);
+    setBookReceiptNo(payment.bookReceiptNo || '');
     setCategory(payment.category);
     setMonthLabel(payment.monthLabel);
     setAmount(String(payment.amount));
@@ -166,12 +169,15 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
       feeStructure.examFee +
       feeStructure.monthlyTuition * 12;
     const balance = Math.max(0, annualExpected - grossPaid);
-    const paidMonths = new Set(
-      studentPayments
-        .filter((p) => p.category === 'Tuition Fee')
-        .map((p) => p.monthLabel)
-    );
-    return { grossPaid, totalDiscount, netPaid, annualExpected, balance, paidMonths };
+
+    // Map each month (Jan–Dec) to its tuition payment record so we can show Book Receipt No. on every card
+    const tuitionByMonth: Record<string, FeePayment> = {};
+    for (const p of studentPayments) {
+      if (p.category === 'Tuition Fee' && !tuitionByMonth[p.monthLabel]) {
+        tuitionByMonth[p.monthLabel] = p;
+      }
+    }
+    return { grossPaid, totalDiscount, netPaid, annualExpected, balance, tuitionByMonth };
   }, [studentPayments, feeStructure]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -184,6 +190,7 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
       if (editingPayment?.id) {
         await onUpdatePayment(editingPayment.id, {
           receiptNo: receiptNo.trim() || editingPayment.receiptNo,
+          bookReceiptNo: bookReceiptNo.trim(),
           studentName: student.studentName,
           admNo: student.officeUse?.admNo || student.admNo || '',
           className: student.classToBeAdmitted,
@@ -201,6 +208,7 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
       } else {
         const payload = {
           receiptNo: receiptNo.trim() || nextReceiptNo,
+          bookReceiptNo: bookReceiptNo.trim(),
           studentId: student.id,
           studentName: student.studentName,
           admNo: student.officeUse?.admNo || student.admNo || '',
@@ -284,7 +292,6 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
 
         {/* Scrollable Content */}
         <div className="flex-1 space-y-5 overflow-y-auto p-5">
-          {/* Print Header for full statement */}
           {!printReceipt && (
             <div className="print-only border-b-2 border-evergreen-900 pb-2 text-center">
               <div className="text-base font-extrabold text-evergreen-950">{SCHOOL_INFO.name}</div>
@@ -297,7 +304,6 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
             </div>
           )}
 
-          {/* Access Check */}
           {!canCreate ? (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-6 text-center text-sm text-amber-950">
               <div className="font-extrabold">Accounts Access Required</div>
@@ -353,34 +359,54 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                 </div>
               </div>
 
-              {/* Monthly Tuition Tracker & Class Fee Schedule */}
+              {/* Monthly Tuition Tracker (Jan – Dec) with Book Receipt No. on every card */}
               <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                 <div className="rounded-xl border border-stone-200 bg-stone-50/70 p-3.5 lg:col-span-2">
-                  <div className="mb-2 flex items-center justify-between">
+                  <div className="mb-2.5 flex items-center justify-between">
                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-evergreen-900">
-                      Monthly Tuition Tracker ({student.session})
+                      Monthly Tuition Tracker (Jan – Dec • {student.session})
                     </h3>
                     <span className="text-[11px] font-semibold text-stone-500">
-                      {summary.paidMonths.size}/12 months paid
+                      {Object.keys(summary.tuitionByMonth).length}/12 months paid
                     </span>
                   </div>
-                  <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4 md:grid-cols-6">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
                     {TUITION_MONTHS.map((m) => {
-                      const paid = summary.paidMonths.has(m);
+                      const payment = summary.tuitionByMonth[m];
+                      const paid = Boolean(payment);
                       return (
                         <button
                           key={m}
                           type="button"
-                          onClick={() => !paid && openAddForm('Tuition Fee', m)}
-                          className={`no-print-border flex items-center justify-center gap-1 rounded-md border px-2 py-1.5 text-[11px] font-bold transition ${
+                          onClick={() => (payment ? setPrintReceipt(payment) : openAddForm('Tuition Fee', m))}
+                          className={`flex flex-col items-start rounded-lg border px-2.5 py-2 text-left transition ${
                             paid
-                              ? 'border-emerald-300 bg-emerald-100 text-emerald-900'
+                              ? 'border-emerald-300 bg-emerald-50 text-emerald-950 hover:bg-emerald-100'
                               : 'border-stone-300 bg-white text-stone-600 hover:border-evergreen-700 hover:bg-evergreen-50'
                           }`}
-                          title={paid ? `${m} Tuition Paid` : `Click to record ${m} tuition`}
+                          title={
+                            paid
+                              ? `${m} Paid — Book Rcpt: ${payment.bookReceiptNo || '—'} (Click to view receipt)`
+                              : `Click to record ${m} tuition`
+                          }
                         >
-                          {paid && <CheckCircle2 className="h-3 w-3 shrink-0" />}
-                          {m.slice(0, 3)}
+                          <div className="flex w-full items-center justify-between gap-1">
+                            <span className="text-[11px] font-extrabold">{m.slice(0, 3)}</span>
+                            {paid ? (
+                              <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-700" />
+                            ) : (
+                              <span className="text-[9px] font-semibold uppercase text-stone-400">
+                                Due
+                              </span>
+                            )}
+                          </div>
+                          <div
+                            className={`mt-1 w-full truncate font-mono text-[10px] ${
+                              paid ? 'font-bold text-emerald-800' : 'text-stone-400'
+                            }`}
+                          >
+                            Book: {payment?.bookReceiptNo || '—'}
+                          </div>
                         </button>
                       );
                     })}
@@ -512,6 +538,17 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                       />
                     </div>
                     <div>
+                      <label className="font-bold text-stone-700">Book Receipt No.</label>
+                      <input
+                        type="text"
+                        value={bookReceiptNo}
+                        onChange={(e) => setBookReceiptNo(e.target.value)}
+                        placeholder="e.g. BK-1042"
+                        maxLength={40}
+                        className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono font-bold text-evergreen-900"
+                      />
+                    </div>
+                    <div>
                       <label className="font-bold text-stone-700">Fee Category</label>
                       <select
                         value={category}
@@ -579,15 +616,7 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                         <option value="Cheque">Cheque</option>
                       </select>
                     </div>
-                    <div className="flex flex-col justify-end">
-                      <div className="rounded-lg bg-white px-3 py-1.5 text-right ring-1 ring-evergreen-700/20">
-                        <span className="text-[10px] text-stone-500">Net Paid: </span>
-                        <strong className="text-sm text-evergreen-900">
-                          {formatCurrency(Math.max(0, (Number(amount) || 0) - (Number(discount) || 0)))}
-                        </strong>
-                      </div>
-                    </div>
-                    <div className="sm:col-span-4">
+                    <div className="sm:col-span-3">
                       <label className="font-bold text-stone-700">Remarks</label>
                       <input
                         type="text"
@@ -596,6 +625,14 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                         placeholder="Transaction ref, note, concession reason..."
                         className="mt-1 w-full rounded-lg border border-stone-300 bg-white px-2.5 py-1.5"
                       />
+                    </div>
+                    <div className="flex flex-col justify-end">
+                      <div className="rounded-lg bg-white px-3 py-1.5 text-right ring-1 ring-evergreen-700/20">
+                        <span className="text-[10px] text-stone-500">Net Paid: </span>
+                        <strong className="text-sm text-evergreen-900">
+                          {formatCurrency(Math.max(0, (Number(amount) || 0) - (Number(discount) || 0)))}
+                        </strong>
+                      </div>
                     </div>
                   </div>
                   <div className="mt-3 flex justify-end gap-2">
@@ -629,12 +666,11 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
               {studentPayments.length === 0 ? (
                 <div className="rounded-xl border border-dashed border-stone-300 bg-stone-50 p-10 text-center text-xs text-stone-500">
                   No fee entries recorded for <strong>{student.studentName}</strong> yet. Click{' '}
-                  <strong>Add Fee Entry</strong> (or any month button above) to record the first
+                  <strong>Add Fee Entry</strong> (or any month card above) to record the first
                   payment.
                 </div>
               ) : (
                 <>
-                  {/* Card View */}
                   {viewMode === 'cards' && (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                       {studentPayments.map((p) => {
@@ -653,7 +689,13 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                                   <CreditCard className="h-3 w-3" /> {p.paymentMode}
                                 </span>
                               </div>
-                              <div className="mt-2.5 text-sm font-extrabold text-stone-900">
+                              <div className="mt-1.5 font-mono text-[11px] font-bold text-stone-700">
+                                Book Rcpt No.:{' '}
+                                <span className="text-evergreen-900">
+                                  {p.bookReceiptNo || '—'}
+                                </span>
+                              </div>
+                              <div className="mt-2 text-sm font-extrabold text-stone-900">
                                 {p.category}
                               </div>
                               <div className="text-[11px] font-medium text-stone-500">
@@ -715,14 +757,14 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                     </div>
                   )}
 
-                  {/* Table View */}
                   {viewMode === 'table' && (
                     <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-xs">
                       <div className="register-scroll overflow-x-auto">
-                        <table className="w-full min-w-[780px] border-collapse text-left text-xs">
+                        <table className="w-full min-w-[860px] border-collapse text-left text-xs">
                           <thead>
                             <tr className="bg-evergreen-900 text-white">
                               <th className="px-3 py-2.5">Receipt No.</th>
+                              <th className="px-3 py-2.5">Book Rcpt. No.</th>
                               <th className="px-3 py-2.5">Date</th>
                               <th className="px-3 py-2.5">Category &amp; Period</th>
                               <th className="px-3 py-2.5 text-right">Gross</th>
@@ -740,6 +782,9 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                                 <tr key={p.id || p.receiptNo} className="hover:bg-evergreen-50/40">
                                   <td className="px-3 py-2 font-mono font-bold text-evergreen-900">
                                     {p.receiptNo}
+                                  </td>
+                                  <td className="px-3 py-2 font-mono font-semibold text-stone-700">
+                                    {p.bookReceiptNo || '—'}
                                   </td>
                                   <td className="whitespace-nowrap px-3 py-2">
                                     {formatDateDisplay(p.paymentDate)}
@@ -859,6 +904,12 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
               <div className="flex justify-between">
                 <dt className="text-stone-500">Receipt No.</dt>
                 <dd className="font-mono font-bold text-evergreen-900">{printReceipt.receiptNo}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-stone-500">Book Receipt No.</dt>
+                <dd className="font-mono font-bold text-stone-900">
+                  {printReceipt.bookReceiptNo || '—'}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-stone-500">Date</dt>

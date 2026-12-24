@@ -49,6 +49,7 @@ interface FeesViewProps {
     updates: Pick<
       FeePayment,
       | 'receiptNo'
+      | 'bookReceiptNo'
       | 'studentName'
       | 'admNo'
       | 'className'
@@ -89,8 +90,9 @@ export const FeesView: React.FC<FeesViewProps> = ({
   const [modeFilter, setModeFilter] = useState('ALL');
 
   const [selectedStudentId, setSelectedStudentId] = useState('');
+  const [bookReceiptNo, setBookReceiptNo] = useState('');
   const [category, setCategory] = useState<FeeCategory>('Tuition Fee');
-  const [monthLabel, setMonthLabel] = useState('June');
+  const [monthLabel, setMonthLabel] = useState('January');
   const [amount, setAmount] = useState('1500');
   const [discount, setDiscount] = useState('0');
   const [paymentMode, setPaymentMode] = useState<PaymentMode>('Cash');
@@ -136,7 +138,16 @@ export const FeesView: React.FC<FeesViewProps> = ({
       if (classFilter !== 'ALL' && p.className !== classFilter) return false;
       if (modeFilter !== 'ALL' && p.paymentMode !== modeFilter) return false;
       if (!q) return true;
-      return [p.receiptNo, p.studentName, p.admNo, p.className, p.category, p.monthLabel, p.remarks]
+      return [
+        p.receiptNo,
+        p.bookReceiptNo || '',
+        p.studentName,
+        p.admNo,
+        p.className,
+        p.category,
+        p.monthLabel,
+        p.remarks,
+      ]
         .join(' ')
         .toLowerCase()
         .includes(q);
@@ -162,6 +173,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
     try {
       const payload: Omit<FeePayment, 'id' | 'recordedBy' | 'recordedByName' | 'createdAt' | 'updatedAt'> = {
         receiptNo: nextReceiptNo,
+        bookReceiptNo: bookReceiptNo.trim(),
         studentId: selectedStudent.id,
         studentName: selectedStudent.studentName,
         admNo: selectedStudent.officeUse?.admNo || selectedStudent.admNo || '',
@@ -184,6 +196,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+      setBookReceiptNo('');
       setRemarks('');
       setDiscount('0');
     } finally {
@@ -198,6 +211,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
     try {
       await onUpdatePayment(editingPayment.id, {
         receiptNo: editingPayment.receiptNo,
+        bookReceiptNo: editingPayment.bookReceiptNo || '',
         studentName: editingPayment.studentName,
         admNo: editingPayment.admNo,
         className: editingPayment.className,
@@ -259,8 +273,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
         <div>
           <h1 className="text-xl font-extrabold text-evergreen-950">Fee Collection &amp; Receipts</h1>
           <p className="text-xs text-stone-600">
-            Collect student fees, view every record in Card or Table view, edit/delete entries, and
-            print receipts.
+            Collect student fees with Book Receipt No., view Card or Table ledger, edit/delete
+            entries, and print receipts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-stone-200 bg-white p-1">
@@ -333,6 +347,18 @@ export const FeesView: React.FC<FeesViewProps> = ({
               </select>
             </div>
             <div>
+              <label className="text-xs font-bold text-stone-700">Book Receipt No.</label>
+              <input
+                type="text"
+                value={bookReceiptNo}
+                onChange={(e) => setBookReceiptNo(e.target.value)}
+                placeholder="e.g. BK-1042"
+                maxLength={40}
+                className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 font-mono text-xs font-bold text-evergreen-900"
+              />
+            </div>
+
+            <div>
               <label className="text-xs font-bold text-stone-700">Payment Date</label>
               <input
                 type="date"
@@ -342,7 +368,6 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
               />
             </div>
-
             <div>
               <label className="text-xs font-bold text-stone-700">Fee Category</label>
               <select
@@ -356,7 +381,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
               </select>
             </div>
             <div>
-              <label className="text-xs font-bold text-stone-700">Month / Period</label>
+              <label className="text-xs font-bold text-stone-700">Month / Period (Jan – Dec)</label>
               <select
                 value={monthLabel}
                 onChange={(e) => setMonthLabel(e.target.value)}
@@ -367,6 +392,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 ))}
               </select>
             </div>
+
             <div>
               <label className="text-xs font-bold text-stone-700">Payment Mode</label>
               <select
@@ -380,7 +406,6 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 <option value="Cheque">Cheque</option>
               </select>
             </div>
-
             <div>
               <label className="text-xs font-bold text-stone-700">Amount (₹)</label>
               <input
@@ -402,16 +427,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-sm"
               />
             </div>
-            <div className="flex flex-col justify-end">
-              <div className="rounded-lg bg-evergreen-50 px-3 py-2 text-right">
-                <span className="text-[11px] font-semibold text-stone-600">Net Payable: </span>
-                <span className="text-base font-extrabold text-evergreen-900">
-                  {formatCurrency(Math.max(0, (Number(amount) || 0) - (Number(discount) || 0)))}
-                </span>
-              </div>
-            </div>
 
-            <div className="sm:col-span-3">
+            <div className="sm:col-span-2">
               <label className="text-xs font-bold text-stone-700">Remarks</label>
               <input
                 type="text"
@@ -420,6 +437,14 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 placeholder="Transaction ref, remission note, etc."
                 className="mt-1 w-full rounded-lg border border-stone-300 px-3 py-2 text-xs"
               />
+            </div>
+            <div className="flex flex-col justify-end">
+              <div className="rounded-lg bg-evergreen-50 px-3 py-2 text-right">
+                <span className="text-[11px] font-semibold text-stone-600">Net Payable: </span>
+                <span className="text-base font-extrabold text-evergreen-900">
+                  {formatCurrency(Math.max(0, (Number(amount) || 0) - (Number(discount) || 0)))}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -438,7 +463,6 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
       {tab === 'ledger' && (
         <div className="no-print space-y-4">
-          {/* Toolbar: Search, Filters, Card/Table Toggle & Export */}
           <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-stone-200 bg-white p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-6">
             <div className="relative lg:col-span-2">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
@@ -446,7 +470,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search receipt, student, Adm. No., remarks..."
+                placeholder="Search receipt, Book No., student, Adm. No..."
                 className="w-full rounded-lg border border-stone-300 bg-stone-50 py-1.5 pl-9 pr-3 text-xs focus:border-evergreen-700 focus:bg-white focus:outline-none"
               />
             </div>
@@ -538,6 +562,10 @@ export const FeesView: React.FC<FeesViewProps> = ({
                           <CreditCard className="h-3 w-3" /> {p.paymentMode}
                         </span>
                       </div>
+                      <div className="mt-1.5 font-mono text-[11px] font-bold text-stone-700">
+                        Book Rcpt No.:{' '}
+                        <span className="text-evergreen-900">{p.bookReceiptNo || '—'}</span>
+                      </div>
                       <h4 className="mt-2 truncate text-sm font-extrabold text-stone-900">
                         {p.studentName}
                       </h4>
@@ -607,10 +635,11 @@ export const FeesView: React.FC<FeesViewProps> = ({
           ) : (
             <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
               <div className="register-scroll overflow-x-auto">
-                <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                <table className="w-full min-w-[980px] border-collapse text-left text-xs">
                   <thead>
                     <tr className="bg-evergreen-900 text-white">
                       <th className="px-3 py-2.5">Receipt</th>
+                      <th className="px-3 py-2.5">Book Rcpt. No.</th>
                       <th className="px-3 py-2.5">Date</th>
                       <th className="px-3 py-2.5">Student / Class</th>
                       <th className="px-3 py-2.5">Category &amp; Period</th>
@@ -626,6 +655,9 @@ export const FeesView: React.FC<FeesViewProps> = ({
                       <tr key={p.id || p.receiptNo} className="hover:bg-evergreen-50/40">
                         <td className="px-3 py-2 font-mono font-bold text-evergreen-900">
                           {p.receiptNo}
+                        </td>
+                        <td className="px-3 py-2 font-mono font-semibold text-stone-700">
+                          {p.bookReceiptNo || '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">{formatDateDisplay(p.paymentDate)}</td>
                         <td className="px-3 py-2">
@@ -786,6 +818,19 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 />
               </div>
               <div>
+                <label className="font-bold">Book Receipt No.</label>
+                <input
+                  type="text"
+                  value={editingPayment.bookReceiptNo || ''}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, bookReceiptNo: e.target.value })
+                  }
+                  placeholder="e.g. BK-1042"
+                  maxLength={40}
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 font-mono font-bold text-evergreen-900"
+                />
+              </div>
+              <div>
                 <label className="font-bold">Payment Date</label>
                 <input
                   type="date"
@@ -815,7 +860,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 </select>
               </div>
               <div>
-                <label className="font-bold">Month / Period</label>
+                <label className="font-bold">Month / Period (Jan – Dec)</label>
                 <select
                   value={editingPayment.monthLabel}
                   onChange={(e) =>
@@ -826,6 +871,24 @@ export const FeesView: React.FC<FeesViewProps> = ({
                   {MONTHS_LIST.map((m) => (
                     <option key={m} value={m}>{m}</option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold">Payment Mode</label>
+                <select
+                  value={editingPayment.paymentMode}
+                  onChange={(e) =>
+                    setEditingPayment({
+                      ...editingPayment,
+                      paymentMode: e.target.value as PaymentMode,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
                 </select>
               </div>
               <div>
@@ -855,24 +918,6 @@ export const FeesView: React.FC<FeesViewProps> = ({
                   }
                   className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
                 />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="font-bold">Payment Mode</label>
-                <select
-                  value={editingPayment.paymentMode}
-                  onChange={(e) =>
-                    setEditingPayment({
-                      ...editingPayment,
-                      paymentMode: e.target.value as PaymentMode,
-                    })
-                  }
-                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
-                >
-                  <option value="Cash">Cash</option>
-                  <option value="UPI">UPI</option>
-                  <option value="Bank Transfer">Bank Transfer</option>
-                  <option value="Cheque">Cheque</option>
-                </select>
               </div>
               <div className="sm:col-span-2">
                 <label className="font-bold">Remarks</label>
@@ -940,6 +985,12 @@ export const FeesView: React.FC<FeesViewProps> = ({
               <div className="flex justify-between">
                 <dt className="text-stone-500">Receipt No.</dt>
                 <dd className="font-mono font-bold text-evergreen-900">{receiptModal.receiptNo}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt className="text-stone-500">Book Receipt No.</dt>
+                <dd className="font-mono font-bold text-stone-900">
+                  {receiptModal.bookReceiptNo || '—'}
+                </dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-stone-500">Date</dt>

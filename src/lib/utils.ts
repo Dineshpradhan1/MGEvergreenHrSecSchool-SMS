@@ -234,12 +234,12 @@ export function exportAttendanceCsv(
 
 export function exportFeesCsv(payments: FeePayment[]) {
   const headers = [
-    'Receipt No.', 'Date', 'Student Name', 'Adm. No.', 'Class', 'Section',
+    'Receipt No.', 'Book Receipt No.', 'Date', 'Student Name', 'Adm. No.', 'Class', 'Section',
     'Session', 'Category', 'Month/Period', 'Amount (INR)', 'Discount (INR)',
     'Net Paid (INR)', 'Payment Mode', 'Remarks', 'Recorded By',
   ];
   const rows = payments.map((p) => [
-    p.receiptNo, p.paymentDate, p.studentName, p.admNo, p.className, p.section,
+    p.receiptNo, p.bookReceiptNo || '', p.paymentDate, p.studentName, p.admNo, p.className, p.section,
     p.session, p.category, p.monthLabel, p.amount, p.discount || 0,
     Math.max(0, (p.amount || 0) - (p.discount || 0)), p.paymentMode, p.remarks,
     p.recordedByName,

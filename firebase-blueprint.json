@@ -126,6 +126,7 @@
       "type": "object",
       "properties": {
         "receiptNo": { "type": "string", "maxLength": 40 },
+        "bookReceiptNo": { "type": "string", "maxLength": 40 },
         "studentId": { "type": "string", "maxLength": 128 },
         "studentName": { "type": "string", "maxLength": 120 },
         "admNo": { "type": "string", "maxLength": 40 },

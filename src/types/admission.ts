@@ -172,6 +172,7 @@ export type PaymentMode = 'Cash' | 'UPI' | 'Bank Transfer' | 'Cheque';
 export interface FeePayment {
   id?: string;
   receiptNo: string;
+  bookReceiptNo?: string;
   studentId: string;
   studentName: string;
   admNo: string;
