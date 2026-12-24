@@ -67,6 +67,7 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
         r.optionalSubject,
         r.contactMobile1,
         r.penNo,
+        r.apaarId,
       ]
         .join(' ')
         .toLowerCase()

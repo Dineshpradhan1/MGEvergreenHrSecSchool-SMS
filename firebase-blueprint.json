@@ -32,6 +32,7 @@
         "lastDivision": { "type": "string", "maxLength": 30 },
         "lastPercentage": { "type": "string", "maxLength": 16 },
         "penNo": { "type": "string", "maxLength": 40 },
+        "apaarId": { "type": "string", "maxLength": 40 },
         "classToBeAdmitted": { "type": "string", "maxLength": 20 },
         "section": { "type": "string", "maxLength": 10 },
         "rollNo": { "type": "string", "maxLength": 20 },

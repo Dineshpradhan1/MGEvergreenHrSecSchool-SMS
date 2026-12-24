@@ -317,6 +317,7 @@ export function createBlankAdmission(
     lastDivision: '',
     lastPercentage: '',
     penNo: '',
+    apaarId: '',
     classToBeAdmitted: targetClass,
     section: 'A',
     rollNo: '',

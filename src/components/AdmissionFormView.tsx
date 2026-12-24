@@ -626,17 +626,33 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
             </div>
           </div>
 
-          <div className="flex items-end gap-2">
-            <label className="whitespace-nowrap text-xs font-bold text-stone-800 sm:text-[13px]">
-              PEN No.:
-            </label>
-            <input
-              type="text"
-              value={form.penNo}
-              onChange={(e) => updateField('penNo', e.target.value.toUpperCase())}
-              placeholder="Permanent Education Number"
-              className="form-line-input font-mono uppercase"
-            />
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <div className="flex items-end gap-2">
+              <label className="whitespace-nowrap text-xs font-bold text-stone-800 sm:text-[13px]">
+                PEN No.:
+              </label>
+              <input
+                type="text"
+                value={form.penNo}
+                onChange={(e) => updateField('penNo', e.target.value.toUpperCase())}
+                placeholder="Permanent Education Number"
+                maxLength={40}
+                className="form-line-input font-mono uppercase"
+              />
+            </div>
+            <div className="flex items-end gap-2">
+              <label className="whitespace-nowrap text-xs font-bold text-stone-800 sm:text-[13px]">
+                APAAR ID:
+              </label>
+              <input
+                type="text"
+                value={form.apaarId || ''}
+                onChange={(e) => updateField('apaarId', e.target.value.toUpperCase())}
+                placeholder="12-digit APAAR ID"
+                maxLength={40}
+                className="form-line-input font-mono uppercase"
+              />
+            </div>
           </div>
 
           {/* Class to be admitted, Section, Roll No & Adm No */}

@@ -270,6 +270,10 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
                     <dd className="font-mono text-xs font-semibold">{record.penNo || '—'}</dd>
                   </div>
                   <div className="flex justify-between gap-2">
+                    <dt className="text-stone-500">APAAR ID</dt>
+                    <dd className="font-mono text-xs font-semibold">{record.apaarId || '—'}</dd>
+                  </div>
+                  <div className="flex justify-between gap-2">
                     <dt className="text-stone-500">Optional Subject</dt>
                     <dd className="text-right font-semibold text-evergreen-800">
                       {record.optionalSubject || '—'}

@@ -101,6 +101,8 @@ export async function saveAdmission(
     admNo: record.admNo.trim(),
     section: record.section || 'A',
     rollNo: (record.rollNo || '').trim(),
+    penNo: (record.penNo || '').trim().toUpperCase(),
+    apaarId: (record.apaarId || '').trim().toUpperCase(),
     officeUse: {
       ...record.officeUse,
       admNo: (record.officeUse.admNo || record.admNo).trim(),

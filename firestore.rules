@@ -200,7 +200,7 @@ service cloud.firestore {
           'dateOfBirth', 'age', 'gender', 'aadhaarNo',
           'contactMobile1', 'contactMobile2',
           'permanentAddress', 'postOffice', 'pinCode', 'policeStation', 'district', 'state',
-          'lastSchoolName', 'lastClass', 'lastRollNo', 'lastDivision', 'lastPercentage', 'penNo',
+          'lastSchoolName', 'lastClass', 'lastRollNo', 'lastDivision', 'lastPercentage', 'penNo', 'apaarId',
           'classToBeAdmitted', 'section', 'rollNo', 'admNo', 'optionalSubject',
           'hobby1', 'hobby2', 'reasonForSchool', 'photoDataUrl',
           'documents', 'declarationAccepted', 'applicantSignature', 'guardianSignature',
@@ -233,6 +233,7 @@ service cloud.firestore {
         && isStrMax(data.lastDivision, 30)
         && isStrMax(data.lastPercentage, 16)
         && isStrMax(data.penNo, 40)
+        && isStrMax(data.get('apaarId', ''), 40)
         && isValidClassName(data.classToBeAdmitted)
         && data.get('section', 'A') in ['A', 'B', 'C']
         && isStrMax(data.get('rollNo', ''), 20)

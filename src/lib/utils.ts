@@ -159,7 +159,7 @@ export function exportAdmissionsCsv(records: AdmissionRecord[], filename?: strin
     'Father Profession', 'Mother Profession', 'Date of Birth', 'Age', 'Gender',
     'Aadhaar No.', 'Mobile (i)', 'Mobile (ii)', 'Permanent Address', 'P.O.',
     'PIN', 'P.S.', 'District', 'State', 'Last School', 'Last Class', 'Roll No. (Prev)',
-    'Division', 'P.C. %', 'PEN No.', 'Optional Subject', 'Hobby (i)', 'Hobby (ii)',
+    'Division', 'P.C. %', 'PEN No.', 'APAAR ID', 'Optional Subject', 'Hobby (i)', 'Hobby (ii)',
     'Reason for Choosing School', 'Form Fee Paid', 'Docs Submitted', 'Receipt No.',
     'Reason for Rejection', 'Admission Incharge', 'Principal',
   ];
@@ -173,7 +173,7 @@ export function exportAdmissionsCsv(records: AdmissionRecord[], filename?: strin
       r.motherProfession, r.dateOfBirth, r.age ?? '', r.gender, r.aadhaarNo,
       r.contactMobile1, r.contactMobile2, r.permanentAddress, r.postOffice,
       r.pinCode, r.policeStation, r.district, r.state, r.lastSchoolName,
-      r.lastClass, r.lastRollNo, r.lastDivision, r.lastPercentage, r.penNo,
+      r.lastClass, r.lastRollNo, r.lastDivision, r.lastPercentage, r.penNo, r.apaarId || '',
       r.optionalSubject, r.hobby1, r.hobby2, r.reasonForSchool,
       r.formFeePaid ? 'Yes' : 'No', `${docs.submitted}/${docs.total}`,
       r.officeUse?.receiptNo || '', r.officeUse?.reasonForRejection || '',

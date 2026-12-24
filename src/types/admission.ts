@@ -97,6 +97,7 @@ export interface AdmissionRecord {
   lastDivision: string;
   lastPercentage: string;
   penNo: string;
+  apaarId?: string;
   classToBeAdmitted: SchoolClass;
   section?: SectionName;
   rollNo?: string;

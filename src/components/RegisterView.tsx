@@ -78,6 +78,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
         r.admNo,
         r.officeUse?.admNo,
         r.penNo,
+        r.apaarId,
         r.aadhaarNo,
         r.contactMobile1,
         r.contactMobile2,
@@ -379,9 +380,11 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                         >
                           {r.studentName}
                         </button>
-                        {r.penNo && (
+                        {(r.penNo || r.apaarId) && (
                           <div className="font-mono text-[10px] text-stone-500">
-                            PEN: {r.penNo}
+                            {r.penNo && <span>PEN: {r.penNo}</span>}
+                            {r.penNo && r.apaarId && <span> • </span>}
+                            {r.apaarId && <span>APAAR: {r.apaarId}</span>}
                           </div>
                         )}
                       </td>
