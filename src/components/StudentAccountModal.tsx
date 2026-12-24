@@ -247,36 +247,46 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
     await onDeletePayment(p.id);
   };
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-2 backdrop-blur-xs sm:p-5">
-      <div className="print-page-sheet flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border-2 border-evergreen-800 bg-white shadow-2xl">
+    <div className="fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/55 p-0 backdrop-blur-xs sm:p-5">
+      <div className="print-page-sheet flex h-dvh w-full max-w-5xl flex-col overflow-hidden rounded-none border-0 bg-white shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:rounded-2xl sm:border-2 sm:border-evergreen-800">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-evergreen-800/30 bg-evergreen-900 px-5 py-4 text-white">
-          <div className="flex items-center gap-3.5">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-evergreen-800/30 bg-evergreen-900 px-3.5 py-3 text-white sm:gap-4 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-3.5">
             {student.photoDataUrl ? (
               <img
                 src={student.photoDataUrl}
                 alt={student.studentName}
-                className="h-14 w-12 rounded border-2 border-gold-500 bg-white object-cover"
+                className="h-12 w-10 shrink-0 rounded border-2 border-gold-500 bg-white object-cover sm:h-14 sm:w-12"
               />
             ) : (
-              <div className="flex h-14 w-12 items-center justify-center rounded border-2 border-gold-500/70 bg-evergreen-800 text-gold-200">
-                <UserCircle2 className="h-8 w-8" />
+              <div className="flex h-12 w-10 shrink-0 items-center justify-center rounded border-2 border-gold-500/70 bg-evergreen-800 text-gold-200 sm:h-14 sm:w-12">
+                <UserCircle2 className="h-7 w-7 sm:h-8 sm:w-8" />
               </div>
             )}
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <Wallet className="h-4 w-4 text-gold-200" />
-                <span className="text-[11px] font-bold uppercase tracking-widest text-gold-200">
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Wallet className="h-3.5 w-3.5 shrink-0 text-gold-200 sm:h-4 sm:w-4" />
+                <span className="text-[10px] font-bold uppercase tracking-widest text-gold-200 sm:text-[11px]">
                   Student Fee Account
                 </span>
               </div>
-              <h2 className="text-lg font-extrabold tracking-wide">{student.studentName}</h2>
-              <p className="text-xs text-evergreen-100">
+              <h2 className="truncate text-base font-extrabold tracking-wide sm:text-lg">
+                {student.studentName}
+              </h2>
+              <p className="text-[11px] leading-snug text-evergreen-100 sm:text-xs">
                 {student.classToBeAdmitted} (Sec {student.section || 'A'})
-                {student.rollNo ? ` • Roll ${student.rollNo}` : ''} • Adm. No.:{' '}
+                {student.rollNo ? ` • Roll ${student.rollNo}` : ''} • Adm.:{' '}
                 <strong>{student.officeUse?.admNo || student.admNo || '—'}</strong> • Form:{' '}
-                <strong>{student.formNo}</strong> • Session {student.session}
+                <strong>{student.formNo}</strong> • {student.session}
               </p>
             </div>
           </div>
@@ -284,14 +294,15 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="no-print rounded-lg p-1.5 text-evergreen-100 hover:bg-evergreen-800 hover:text-white"
+            aria-label="Close student account"
+            className="no-print shrink-0 rounded-lg p-1.5 text-evergreen-100 hover:bg-evergreen-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Scrollable Content */}
-        <div className="flex-1 space-y-5 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 sm:space-y-5 sm:p-5">
           {!printReceipt && (
             <div className="print-only border-b-2 border-evergreen-900 pb-2 text-center">
               <div className="text-base font-extrabold text-evergreen-950">{SCHOOL_INFO.name}</div>
@@ -856,14 +867,14 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
         </div>
 
         {/* Footer */}
-        <div className="no-print flex items-center justify-between border-t border-stone-200 bg-stone-50 px-5 py-3">
-          <div className="text-xs text-stone-600">
-            Student Contact: <strong>{student.contactMobile1 || '—'}</strong>
+        <div className="no-print flex shrink-0 items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
+          <div className="min-w-0 truncate text-xs text-stone-600">
+            Contact: <strong>{student.contactMobile1 || '—'}</strong>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-xs font-bold text-stone-800 hover:bg-stone-100"
+            className="shrink-0 rounded-lg border border-stone-300 bg-white px-4 py-1.5 text-xs font-bold text-stone-800 hover:bg-stone-100"
           >
             Close Account
           </button>
@@ -872,8 +883,8 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
 
       {/* Single Receipt Print Modal */}
       {printReceipt && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/65 p-4">
-          <div className="print-page-sheet w-full max-w-lg rounded-xl border-2 border-evergreen-800 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-[60] flex h-dvh items-center justify-center overflow-hidden bg-black/65 p-3 sm:p-4">
+          <div className="print-page-sheet max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border-2 border-evergreen-800 bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between border-b-2 border-evergreen-900 pb-3">
               <div className="flex items-center gap-3">
                 <img

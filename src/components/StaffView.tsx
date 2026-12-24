@@ -286,10 +286,10 @@ export const StaffView: React.FC<StaffViewProps> = ({
       )}
 
       {editing && isAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/50 p-3 sm:p-4">
           <form
             onSubmit={handleSubmit}
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-5 shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-xl overflow-y-auto overscroll-contain rounded-xl bg-white p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-2">
               <h3 className="text-sm font-extrabold text-evergreen-950">

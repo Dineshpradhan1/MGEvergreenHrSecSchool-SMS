@@ -459,8 +459,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
         const result = computeGradeAndDivision(pct, failedAny);
 
         return (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-            <div className="print-page-sheet w-full max-w-2xl rounded-xl border-[3px] border-evergreen-900 bg-white p-6 shadow-2xl">
+          <div className="fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/60 p-3 sm:p-4">
+            <div className="print-page-sheet max-h-[92dvh] w-full max-w-2xl overflow-y-auto overscroll-contain rounded-xl border-[3px] border-evergreen-900 bg-white p-4 shadow-2xl sm:p-6">
               <div className="flex items-start justify-between border-b-2 border-evergreen-900 pb-3">
                 <div className="flex items-center gap-3">
                   <img

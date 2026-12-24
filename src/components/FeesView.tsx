@@ -792,10 +792,10 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
       {/* Edit Fee Payment Modal */}
       {editingPayment && isAdmin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+        <div className="fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/55 p-3 sm:p-4">
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-lg rounded-xl border-2 border-evergreen-800 bg-white p-5 shadow-2xl"
+            className="max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border-2 border-evergreen-800 bg-white p-4 shadow-2xl sm:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-2">
               <h3 className="text-sm font-extrabold text-evergreen-950">
@@ -953,8 +953,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
       {/* Printable Official Fee Receipt Modal */}
       {receiptModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="print-page-sheet w-full max-w-lg rounded-xl border-2 border-evergreen-800 bg-white p-6 shadow-2xl">
+        <div className="fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/60 p-3 sm:p-4">
+          <div className="print-page-sheet max-h-[92dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-xl border-2 border-evergreen-800 bg-white p-4 shadow-2xl sm:p-6">
             <div className="flex items-start justify-between border-b-2 border-evergreen-900 pb-3">
               <div className="flex items-center gap-3">
                 <img

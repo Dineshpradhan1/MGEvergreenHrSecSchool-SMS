@@ -123,28 +123,30 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   };
 
   return (
-    <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-3 backdrop-blur-xs sm:p-6">
-      <div className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-stone-200 bg-white shadow-2xl">
+    <div className="no-print fixed inset-0 z-50 flex h-dvh items-center justify-center overflow-hidden bg-black/50 p-0 backdrop-blur-xs sm:p-6">
+      <div className="flex h-dvh w-full max-w-4xl flex-col overflow-hidden rounded-none border-0 bg-white shadow-2xl sm:h-auto sm:max-h-[92dvh] sm:rounded-xl sm:border sm:border-stone-200">
         {/* Header */}
-        <div className="flex items-start justify-between gap-4 border-b border-evergreen-800/20 bg-evergreen-900 px-5 py-4 text-white">
-          <div className="flex items-center gap-4">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-evergreen-800/20 bg-evergreen-900 px-3.5 py-3 text-white sm:gap-4 sm:px-5 sm:py-4">
+          <div className="flex min-w-0 items-center gap-3 sm:gap-4">
             {record.photoDataUrl ? (
               <img
                 src={record.photoDataUrl}
                 alt={record.studentName}
-                className="h-16 w-14 rounded border-2 border-gold-500 bg-white object-cover"
+                className="h-14 w-12 shrink-0 rounded border-2 border-gold-500 bg-white object-cover sm:h-16 sm:w-14"
               />
             ) : (
-              <div className="flex h-16 w-14 items-center justify-center rounded border-2 border-gold-500/60 bg-evergreen-800 text-gold-200">
-                <UserCircle2 className="h-9 w-9" />
+              <div className="flex h-14 w-12 shrink-0 items-center justify-center rounded border-2 border-gold-500/60 bg-evergreen-800 text-gold-200 sm:h-16 sm:w-14">
+                <UserCircle2 className="h-8 w-8 sm:h-9 sm:w-9" />
               </div>
             )}
-            <div>
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-extrabold tracking-wide">{record.studentName}</h2>
+                <h2 className="truncate text-base font-extrabold tracking-wide sm:text-lg">
+                  {record.studentName}
+                </h2>
                 {statusBadge()}
               </div>
-              <p className="mt-0.5 text-xs text-evergreen-100">
+              <p className="mt-0.5 text-[11px] text-evergreen-100 sm:text-xs">
                 Form No.: <strong className="text-gold-200">{record.formNo}</strong> • Adm. No.:{' '}
                 <strong className="text-gold-200">
                   {officeUse.admNo || record.admNo || 'Not assigned'}
@@ -156,14 +158,15 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-evergreen-100 transition hover:bg-evergreen-800 hover:text-white"
+            aria-label="Close student profile"
+            className="shrink-0 rounded-lg p-1.5 text-evergreen-100 transition hover:bg-evergreen-800 hover:text-white"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto p-5">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3.5 sm:p-5">
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {/* Personal & Family */}
             <section className="rounded-lg border border-stone-200 bg-stone-50/70 p-4">
@@ -435,7 +438,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
         </div>
 
         {/* Footer actions */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-5 py-3">
+        <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-stone-200 bg-stone-50 px-3.5 py-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:px-5 sm:py-3">
           <button
             type="button"
             disabled={deleting}

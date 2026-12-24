@@ -77,6 +77,9 @@
     margin: 0 !important;
     max-width: none !important;
     width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
     padding: 0 !important;
   }
 

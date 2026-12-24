@@ -252,15 +252,15 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="flex min-h-screen bg-stone-100">
       {/* Desktop Sidebar */}
-      <aside className="no-print sticky top-0 hidden h-screen w-64 shrink-0 border-r border-evergreen-950/20 shadow-lg lg:block">
+      <aside className="no-print sticky top-0 hidden h-dvh w-64 shrink-0 border-r border-evergreen-950/20 shadow-lg lg:block">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="no-print fixed inset-0 z-50 flex lg:hidden">
+        <div className="no-print fixed inset-0 z-50 flex h-dvh lg:hidden">
           <div className="fixed inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
-          <div className="relative w-72 max-w-[85vw] shadow-2xl">{sidebarContent}</div>
+          <div className="relative h-dvh w-72 max-w-[85vw] shadow-2xl">{sidebarContent}</div>
         </div>
       )}
 
