@@ -1,0 +1,616 @@
+rules_version = '2';
+
+// Assumed Data Model (M.G. Evergreen Hr. Secondary School — Full SMS, Nursery–Class XII):
+//   admissions/{admissionId}: Student admission forms, register records, & profiles (backward-compatible v1+v2 fields).
+//   schoolSettings/{settingsId}: Shared school session, form/admission/receipt numbering, & signatory defaults (doc ID: 'main').
+//   staffRoles/{email}: RBAC role assignments (Teacher | Accountant) keyed by lowercase verified email.
+//   attendance/{attendanceId}: Daily class/section attendance sheets (records map <= 150 entries).
+//   feeStructures/{classKey}: Standard per-class fee schedules.
+//   feePayments/{paymentId}: Recorded fee payments and append-only receipt ledger (student-linked).
+//   exams/{examId}: Examination definitions with subjects list (<= 20).
+//   examMarks/{markId}: Per-student exam marks keyed by examId_studentId.
+//   staff/{staffId}: Non-sensitive teachers and staff directory profiles.
+//   staffPrivate/{staffId}: Confidential staff phone, email, and monthlySalary.
+//   timetables/{timetableId}: Weekly Mon-Sat period schedules per class & section.
+//   notices/{noticeId}: School announcements and circulars.
+//
+// Access Matrix (Single bootstrapped Admin: dineshpradhan9844@gmail.com with email_verified == true):
+//   staffRoles/{email}: get -> Admin or matching verified email; list/create/update/delete -> Admin only.
+//   schoolSettings/{settingsId}: get -> school staff or verified legacy doc owner; list -> denied;
+//     create/delete -> Admin only; update -> Admin (full) OR Accountant incrementing nextFormNumber (+1) / nextAdmNumber (+0/+1) only.
+//   admissions/{admissionId}: get/list -> school staff; create/update -> Admin or Accountant; delete -> Admin only.
+//   attendance, examMarks, timetables: get/list -> school staff; create/update -> Admin or Teacher (keys frozen on update); delete -> Admin only.
+//   exams: get/list -> school staff; create -> Admin or Teacher; update -> Admin or creating Teacher; delete -> Admin only.
+//   feePayments: get/list/create -> Admin or Accountant (linked student must exist); update/delete -> Admin only (append-only for Accountants).
+//   feeStructures: get/list -> Admin or Accountant; create/update/delete -> Admin only.
+//   staff: get/list -> school staff; create/update/delete -> Admin only.
+//   staffPrivate: get/list -> Admin or Accountant; create/update/delete -> Admin only.
+//   notices: get/list -> school staff; create -> Admin or Teacher (verified authorName; pin/Urgent Admin only);
+//     update -> Admin or creating Teacher (author fields frozen; pin/Urgent Admin only); delete -> Admin only.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function hasVerifiedEmail() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && ('email' in request.auth.token)
+        && request.auth.token.email is string;
+    }
+
+    function isAdmin() {
+      return hasVerifiedEmail()
+        && request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com';
+    }
+
+    function roleDocPath() {
+      return /databases/$(database)/documents/staffRoles/$(request.auth.token.email.lower());
+    }
+
+    function hasRole(r) {
+      return hasVerifiedEmail()
+        && exists(roleDocPath())
+        && get(roleDocPath()).data.get('role', '') == r;
+    }
+
+    function isTeacherOrAdmin() {
+      return isAdmin() || hasRole('Teacher');
+    }
+
+    function isAccountantOrAdmin() {
+      return isAdmin() || hasRole('Accountant');
+    }
+
+    function isSchoolStaff() {
+      return isAdmin() || hasRole('Teacher') || hasRole('Accountant');
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isStrMax(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isNonEmptyStrMax(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isValidSession(s) {
+      return s is string && s.size() <= 20 && s.matches('^[0-9]{4}-[0-9]{2,4}$');
+    }
+
+    function isOptionalIsoDate(val) {
+      return val is string && val.size() <= 20 && (val == '' || val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$'));
+    }
+
+    function isValidIsoDateTime(val) {
+      return val is string
+        && val.size() <= 40
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}([.][0-9]{1,3})?Z$');
+    }
+
+    function isOptionalEmail(val) {
+      return val is string
+        && val.size() <= 160
+        && (val == '' || val.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$'));
+    }
+
+    function matchesCallerDisplayName(name) {
+      return isAdmin()
+        || name == request.auth.token.email
+        || (('name' in request.auth.token) && request.auth.token.name is string && name == request.auth.token.name);
+    }
+
+    function isValidClassName(c) {
+      return c in [
+        'Nursery', 'LKG', 'UKG',
+        'Class I', 'Class II', 'Class III', 'Class IV', 'Class V',
+        'Class VI', 'Class VII', 'Class VIII', 'Class IX', 'Class X',
+        'Class XI', 'Class XII'
+      ];
+    }
+
+    function isValidPhotoUrl(url) {
+      return url is string
+        && url.size() <= 260000
+        && (url == '' || url.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$'));
+    }
+
+    function isValidAge(age) {
+      return age == null || (age is int && age >= 0 && age <= 120);
+    }
+
+    function isValidDocuments(docs) {
+      return docs is map
+        && docs.keys().hasAll([
+          'xi_hslc_admit_card', 'xi_hslc_marksheet', 'xi_caste_certificate',
+          'xi_eligible_certificate', 'xi_study_break_certificate', 'xi_aadhaar_card',
+          'xi_passport_photo', 'xi_sports_certificate',
+          'xii_class_xi_admit_card', 'xii_class_xi_marksheet',
+          'xii_registration_certificate', 'xii_passport_photo'
+        ])
+        && docs.keys().hasOnly([
+          'xi_hslc_admit_card', 'xi_hslc_marksheet', 'xi_caste_certificate',
+          'xi_eligible_certificate', 'xi_study_break_certificate', 'xi_aadhaar_card',
+          'xi_passport_photo', 'xi_sports_certificate',
+          'xii_class_xi_admit_card', 'xii_class_xi_marksheet',
+          'xii_registration_certificate', 'xii_passport_photo',
+          'gen_birth_certificate', 'gen_transfer_certificate', 'gen_prev_report_card'
+        ])
+        && docs.xi_hslc_admit_card is bool
+        && docs.xi_hslc_marksheet is bool
+        && docs.xi_caste_certificate is bool
+        && docs.xi_eligible_certificate is bool
+        && docs.xi_study_break_certificate is bool
+        && docs.xi_aadhaar_card is bool
+        && docs.xi_passport_photo is bool
+        && docs.xi_sports_certificate is bool
+        && docs.xii_class_xi_admit_card is bool
+        && docs.xii_class_xi_marksheet is bool
+        && docs.xii_registration_certificate is bool
+        && docs.xii_passport_photo is bool
+        && docs.get('gen_birth_certificate', false) is bool
+        && docs.get('gen_transfer_certificate', false) is bool
+        && docs.get('gen_prev_report_card', false) is bool;
+    }
+
+    function isValidOfficeUse(office) {
+      return office is map
+        && office.keys().hasAll([
+          'status', 'reasonForRejection', 'admittedInClass', 'admNo',
+          'receiptNo', 'dateOfAdm', 'admissionIncharge', 'principal'
+        ])
+        && office.keys().hasOnly([
+          'status', 'reasonForRejection', 'admittedInClass', 'admNo',
+          'receiptNo', 'dateOfAdm', 'admissionIncharge', 'principal'
+        ])
+        && office.status in ['Pending', 'Granted', 'Rejected']
+        && isStrMax(office.reasonForRejection, 300)
+        && isStrMax(office.admittedInClass, 40)
+        && isStrMax(office.admNo, 40)
+        && isStrMax(office.receiptNo, 40)
+        && isOptionalIsoDate(office.dateOfAdm)
+        && isStrMax(office.admissionIncharge, 100)
+        && isStrMax(office.principal, 100);
+    }
+
+    function isValidAdmission(data) {
+      return data.keys().hasAll([
+          'ownerId', 'session', 'formNo', 'formFeePaid',
+          'studentName', 'fatherName', 'motherName',
+          'fatherProfession', 'motherProfession',
+          'dateOfBirth', 'age', 'gender', 'aadhaarNo',
+          'contactMobile1', 'contactMobile2',
+          'permanentAddress', 'postOffice', 'pinCode', 'policeStation', 'district', 'state',
+          'lastSchoolName', 'lastClass', 'lastRollNo', 'lastDivision', 'lastPercentage', 'penNo',
+          'classToBeAdmitted', 'admNo', 'optionalSubject',
+          'hobby1', 'hobby2', 'reasonForSchool', 'photoDataUrl',
+          'documents', 'declarationAccepted', 'applicantSignature', 'guardianSignature',
+          'officeUse', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'session', 'formNo', 'formFeePaid',
+          'studentName', 'fatherName', 'motherName',
+          'fatherProfession', 'motherProfession',
+          'dateOfBirth', 'age', 'gender', 'aadhaarNo',
+          'contactMobile1', 'contactMobile2',
+          'permanentAddress', 'postOffice', 'pinCode', 'policeStation', 'district', 'state',
+          'lastSchoolName', 'lastClass', 'lastRollNo', 'lastDivision', 'lastPercentage', 'penNo',
+          'classToBeAdmitted', 'section', 'rollNo', 'admNo', 'optionalSubject',
+          'hobby1', 'hobby2', 'reasonForSchool', 'photoDataUrl',
+          'documents', 'declarationAccepted', 'applicantSignature', 'guardianSignature',
+          'officeUse', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyStrMax(data.ownerId, 128)
+        && isValidSession(data.session)
+        && isNonEmptyStrMax(data.formNo, 40)
+        && data.formFeePaid is bool
+        && isNonEmptyStrMax(data.studentName, 120)
+        && isNonEmptyStrMax(data.fatherName, 120)
+        && isNonEmptyStrMax(data.motherName, 120)
+        && isStrMax(data.fatherProfession, 100)
+        && isStrMax(data.motherProfession, 100)
+        && isOptionalIsoDate(data.dateOfBirth)
+        && isValidAge(data.age)
+        && data.gender in ['', 'Male', 'Female', 'Other']
+        && isStrMax(data.aadhaarNo, 20)
+        && isStrMax(data.contactMobile1, 20)
+        && isStrMax(data.contactMobile2, 20)
+        && isStrMax(data.permanentAddress, 240)
+        && isStrMax(data.postOffice, 80)
+        && isStrMax(data.pinCode, 12)
+        && isStrMax(data.policeStation, 80)
+        && isStrMax(data.district, 80)
+        && isStrMax(data.state, 80)
+        && isStrMax(data.lastSchoolName, 160)
+        && isStrMax(data.lastClass, 30)
+        && isStrMax(data.lastRollNo, 40)
+        && isStrMax(data.lastDivision, 30)
+        && isStrMax(data.lastPercentage, 16)
+        && isStrMax(data.penNo, 40)
+        && isValidClassName(data.classToBeAdmitted)
+        && data.get('section', 'A') in ['A', 'B', 'C']
+        && isStrMax(data.get('rollNo', ''), 20)
+        && isStrMax(data.admNo, 40)
+        && data.optionalSubject in ['', 'Mathematics', 'Human Ecology & Family Science', 'Computer Science', 'Alternative English']
+        && isStrMax(data.hobby1, 80)
+        && isStrMax(data.hobby2, 80)
+        && isStrMax(data.reasonForSchool, 400)
+        && isValidPhotoUrl(data.photoDataUrl)
+        && isValidDocuments(data.documents)
+        && data.declarationAccepted is bool
+        && isStrMax(data.applicantSignature, 120)
+        && isStrMax(data.guardianSignature, 120)
+        && isValidOfficeUse(data.officeUse)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidSchoolSettings(data) {
+      return data.keys().hasAll([
+          'ownerId', 'activeSession', 'formPrefix', 'nextFormNumber',
+          'admPrefix', 'nextAdmNumber', 'formFee',
+          'defaultAdmissionIncharge', 'defaultPrincipal', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'activeSession', 'formPrefix', 'nextFormNumber',
+          'admPrefix', 'nextAdmNumber', 'receiptPrefix', 'nextReceiptNumber',
+          'formFee', 'defaultAdmissionIncharge', 'defaultPrincipal', 'updatedAt'
+        ])
+        && isNonEmptyStrMax(data.ownerId, 128)
+        && isValidSession(data.activeSession)
+        && isNonEmptyStrMax(data.formPrefix, 24)
+        && data.nextFormNumber is int && data.nextFormNumber >= 1 && data.nextFormNumber <= 1000000
+        && isNonEmptyStrMax(data.admPrefix, 24)
+        && data.nextAdmNumber is int && data.nextAdmNumber >= 1 && data.nextAdmNumber <= 1000000
+        && isStrMax(data.get('receiptPrefix', 'RCP-26-'), 24)
+        && data.get('nextReceiptNumber', 1) is int
+        && data.get('nextReceiptNumber', 1) >= 1
+        && data.get('nextReceiptNumber', 1) <= 1000000
+        && data.formFee is int && data.formFee >= 0 && data.formFee <= 100000
+        && isStrMax(data.defaultAdmissionIncharge, 100)
+        && isStrMax(data.defaultPrincipal, 100)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidStaffRole(data, emailId) {
+      return data.keys().hasAll(['email', 'displayName', 'role', 'assignedClass', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['email', 'displayName', 'role', 'assignedClass', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.email is string
+        && data.email.size() <= 254
+        && data.email.lower() == emailId
+        && data.email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$')
+        && isNonEmptyStrMax(data.displayName, 100)
+        && data.role in ['Teacher', 'Accountant']
+        && isStrMax(data.assignedClass, 30)
+        && isNonEmptyStrMax(data.createdBy, 128)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidAttendance(data) {
+      return data.keys().hasAll(['date', 'className', 'section', 'session', 'records', 'notes', 'markedBy', 'markedByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['date', 'className', 'section', 'session', 'records', 'notes', 'markedBy', 'markedByName', 'createdAt', 'updatedAt'])
+        && data.date is string && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidClassName(data.className)
+        && data.section in ['A', 'B', 'C']
+        && isValidSession(data.session)
+        && data.records is map && data.records.size() <= 150
+        && isStrMax(data.notes, 300)
+        && isNonEmptyStrMax(data.markedBy, 128)
+        && isStrMax(data.markedByName, 100)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidFeeStructure(data) {
+      return data.keys().hasAll(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'updatedBy', 'updatedAt'])
+        && isValidClassName(data.className)
+        && data.admissionFee is int && data.admissionFee >= 0 && data.admissionFee <= 500000
+        && data.monthlyTuition is int && data.monthlyTuition >= 0 && data.monthlyTuition <= 100000
+        && data.examFee is int && data.examFee >= 0 && data.examFee <= 100000
+        && data.annualCharges is int && data.annualCharges >= 0 && data.annualCharges <= 500000
+        && data.transportFee is int && data.transportFee >= 0 && data.transportFee <= 100000
+        && isNonEmptyStrMax(data.updatedBy, 128)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidFeePayment(data) {
+      return data.keys().hasAll([
+          'receiptNo', 'studentId', 'studentName', 'admNo', 'className', 'section',
+          'session', 'category', 'monthLabel', 'amount', 'discount', 'paymentMode',
+          'paymentDate', 'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'receiptNo', 'studentId', 'studentName', 'admNo', 'className', 'section',
+          'session', 'category', 'monthLabel', 'amount', 'discount', 'paymentMode',
+          'paymentDate', 'remarks', 'recordedBy', 'recordedByName', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyStrMax(data.receiptNo, 40)
+        && isNonEmptyStrMax(data.studentId, 128)
+        && isNonEmptyStrMax(data.studentName, 120)
+        && isStrMax(data.admNo, 40)
+        && isValidClassName(data.className)
+        && data.section in ['A', 'B', 'C']
+        && isValidSession(data.session)
+        && data.category in ['Admission Fee', 'Tuition Fee', 'Exam Fee', 'Annual Charges', 'Transport Fee', 'Form Fee', 'Miscellaneous']
+        && isStrMax(data.monthLabel, 40)
+        && data.amount is int && data.amount >= 0 && data.amount <= 500000
+        && data.discount is int && data.discount >= 0 && data.discount <= data.amount
+        && data.paymentMode in ['Cash', 'UPI', 'Bank Transfer', 'Cheque']
+        && data.paymentDate is string && data.paymentDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isStrMax(data.remarks, 240)
+        && isNonEmptyStrMax(data.recordedBy, 128)
+        && isStrMax(data.recordedByName, 100)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidExam(data) {
+      return data.keys().hasAll(['name', 'term', 'className', 'session', 'startDate', 'endDate', 'subjects', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'term', 'className', 'session', 'startDate', 'endDate', 'subjects', 'createdBy', 'createdAt', 'updatedAt'])
+        && isNonEmptyStrMax(data.name, 100)
+        && isStrMax(data.term, 40)
+        && isValidClassName(data.className)
+        && isValidSession(data.session)
+        && isOptionalIsoDate(data.startDate)
+        && isOptionalIsoDate(data.endDate)
+        && data.subjects is list && data.subjects.size() >= 1 && data.subjects.size() <= 20
+        && isNonEmptyStrMax(data.createdBy, 128)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidExamMark(data) {
+      return data.keys().hasAll(['examId', 'studentId', 'studentName', 'className', 'section', 'rollNo', 'admNo', 'marks', 'remarks', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['examId', 'studentId', 'studentName', 'className', 'section', 'rollNo', 'admNo', 'marks', 'remarks', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isNonEmptyStrMax(data.examId, 128)
+        && isNonEmptyStrMax(data.studentId, 128)
+        && isNonEmptyStrMax(data.studentName, 120)
+        && isValidClassName(data.className)
+        && data.section in ['A', 'B', 'C']
+        && isStrMax(data.rollNo, 20)
+        && isStrMax(data.admNo, 40)
+        && data.marks is map && data.marks.size() <= 20
+        && isStrMax(data.remarks, 240)
+        && isNonEmptyStrMax(data.updatedBy, 128)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidStaffMember(data) {
+      return data.keys().hasAll([
+          'employeeId', 'name', 'designation', 'department', 'subjects',
+          'classTeacherOf', 'qualification', 'joiningDate',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'employeeId', 'name', 'designation', 'department', 'subjects',
+          'classTeacherOf', 'qualification', 'joiningDate',
+          'status', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyStrMax(data.employeeId, 40)
+        && isNonEmptyStrMax(data.name, 120)
+        && isNonEmptyStrMax(data.designation, 80)
+        && data.department in ['Pre-Primary', 'Primary', 'High School', 'Higher Secondary', 'Administration', 'Support Staff']
+        && isStrMax(data.subjects, 160)
+        && isStrMax(data.classTeacherOf, 30)
+        && isStrMax(data.qualification, 100)
+        && isOptionalIsoDate(data.joiningDate)
+        && data.status in ['Active', 'On Leave', 'Inactive']
+        && isNonEmptyStrMax(data.createdBy, 128)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidStaffPrivate(data, staffId) {
+      return data.keys().hasAll(['staffId', 'phone', 'email', 'monthlySalary', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['staffId', 'phone', 'email', 'monthlySalary', 'updatedBy', 'updatedAt'])
+        && data.staffId == staffId
+        && isStrMax(data.phone, 20)
+        && isOptionalEmail(data.email)
+        && data.monthlySalary is int && data.monthlySalary >= 0 && data.monthlySalary <= 1000000
+        && isNonEmptyStrMax(data.updatedBy, 128)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidTimetable(data) {
+      return data.keys().hasAll(['className', 'section', 'session', 'periods', 'schedule', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['className', 'section', 'session', 'periods', 'schedule', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidClassName(data.className)
+        && data.section in ['A', 'B', 'C']
+        && isValidSession(data.session)
+        && data.periods is list && data.periods.size() >= 1 && data.periods.size() <= 12
+        && data.schedule is map
+        && data.schedule.keys().hasOnly(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'])
+        && isNonEmptyStrMax(data.updatedBy, 128)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    function isValidNotice(data) {
+      return data.keys().hasAll(['title', 'body', 'category', 'audience', 'priority', 'pinned', 'publishDate', 'authorId', 'authorName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'body', 'category', 'audience', 'priority', 'pinned', 'publishDate', 'authorId', 'authorName', 'createdAt', 'updatedAt'])
+        && isNonEmptyStrMax(data.title, 140)
+        && isNonEmptyStrMax(data.body, 2000)
+        && data.category in ['General', 'Academic', 'Examination', 'Holiday', 'Fee Notice', 'Event']
+        && isStrMax(data.audience, 40)
+        && data.priority in ['Normal', 'Important', 'Urgent']
+        && data.pinned is bool
+        && data.publishDate is string && data.publishDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isNonEmptyStrMax(data.authorId, 128)
+        && isStrMax(data.authorName, 100)
+        && isValidIsoDateTime(data.createdAt)
+        && isValidIsoDateTime(data.updatedAt);
+    }
+
+    // ---------- COLLECTION RULES ----------
+
+    match /staffRoles/{email} {
+      allow get: if isAdmin() || (hasVerifiedEmail() && request.auth.token.email.lower() == email);
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && email == email.lower()
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidStaffRole(request.resource.data, email);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['email', 'createdBy', 'createdAt'])
+        && isValidStaffRole(request.resource.data, email);
+      allow delete: if isAdmin();
+    }
+
+    match /schoolSettings/{settingsId} {
+      allow get: if isSchoolStaff() || (hasVerifiedEmail() && settingsId == request.auth.uid);
+      allow list: if false;
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidSchoolSettings(request.resource.data);
+      allow update: if (
+          isAdmin()
+          && areImmutableFieldsUnchanged(['ownerId'])
+          && isValidSchoolSettings(request.resource.data)
+        ) || (
+          isAccountantOrAdmin()
+          && settingsId == 'main'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nextFormNumber', 'nextAdmNumber', 'updatedAt'])
+          && request.resource.data.nextFormNumber is int
+          && request.resource.data.nextFormNumber == resource.data.nextFormNumber + 1
+          && request.resource.data.nextFormNumber <= 1000000
+          && request.resource.data.nextAdmNumber is int
+          && (
+            request.resource.data.nextAdmNumber == resource.data.nextAdmNumber
+            || request.resource.data.nextAdmNumber == resource.data.nextAdmNumber + 1
+          )
+          && request.resource.data.nextAdmNumber <= 1000000
+          && isValidIsoDateTime(request.resource.data.updatedAt)
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /admissions/{admissionId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isAccountantOrAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidAdmission(request.resource.data);
+      allow update: if isAccountantOrAdmin()
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt'])
+        && isValidAdmission(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /attendance/{attendanceId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.markedBy == request.auth.uid
+        && matchesCallerDisplayName(request.resource.data.markedByName)
+        && isValidAttendance(request.resource.data);
+      allow update: if isTeacherOrAdmin()
+        && request.resource.data.markedBy == request.auth.uid
+        && matchesCallerDisplayName(request.resource.data.markedByName)
+        && areImmutableFieldsUnchanged(['date', 'className', 'section', 'session', 'createdAt'])
+        && isValidAttendance(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /feeStructures/{classKey} {
+      allow get, list: if isAccountantOrAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidFeeStructure(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /feePayments/{paymentId} {
+      allow get, list: if isAccountantOrAdmin();
+      allow create: if isAccountantOrAdmin()
+        && request.resource.data.recordedBy == request.auth.uid
+        && matchesCallerDisplayName(request.resource.data.recordedByName)
+        && isValidFeePayment(request.resource.data)
+        && exists(/databases/$(database)/documents/admissions/$(request.resource.data.studentId));
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['recordedBy', 'studentId', 'createdAt'])
+        && isValidFeePayment(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /exams/{examId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidExam(request.resource.data);
+      allow update: if (isAdmin() || (hasRole('Teacher') && resource.data.createdBy == request.auth.uid))
+        && areImmutableFieldsUnchanged(['createdBy', 'createdAt'])
+        && isValidExam(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /examMarks/{markId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidExamMark(request.resource.data)
+        && exists(/databases/$(database)/documents/exams/$(request.resource.data.examId))
+        && exists(/databases/$(database)/documents/admissions/$(request.resource.data.studentId));
+      allow update: if isTeacherOrAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && areImmutableFieldsUnchanged(['examId', 'studentId', 'className', 'createdAt'])
+        && isValidExamMark(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /staff/{staffId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isAdmin()
+        && request.resource.data.createdBy == request.auth.uid
+        && isValidStaffMember(request.resource.data);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['createdBy', 'createdAt'])
+        && isValidStaffMember(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /staffPrivate/{staffId} {
+      allow get, list: if isAccountantOrAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidStaffPrivate(request.resource.data, staffId);
+      allow delete: if isAdmin();
+    }
+
+    match /timetables/{timetableId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && isValidTimetable(request.resource.data);
+      allow update: if isTeacherOrAdmin()
+        && request.resource.data.updatedBy == request.auth.uid
+        && areImmutableFieldsUnchanged(['className', 'section', 'session', 'createdAt'])
+        && isValidTimetable(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /notices/{noticeId} {
+      allow get, list: if isSchoolStaff();
+      allow create: if isTeacherOrAdmin()
+        && request.resource.data.authorId == request.auth.uid
+        && matchesCallerDisplayName(request.resource.data.authorName)
+        && (isAdmin() || (request.resource.data.pinned == false && request.resource.data.priority != 'Urgent'))
+        && isValidNotice(request.resource.data);
+      allow update: if (isAdmin() || (hasRole('Teacher') && resource.data.authorId == request.auth.uid))
+        && areImmutableFieldsUnchanged(['authorId', 'authorName', 'createdAt'])
+        && (isAdmin() || (request.resource.data.pinned == resource.data.pinned && (request.resource.data.priority != 'Urgent' || resource.data.priority == 'Urgent')))
+        && isValidNotice(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

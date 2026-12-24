@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "Admission": {
+      "title": "Student Admission & Profile",
+      "description": "Full-school (Nursery/KG through Class XII) student admission form, register record, and active student profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "session": { "type": "string", "maxLength": 20, "pattern": "^[0-9]{4}-[0-9]{2,4}$" },
+        "formNo": { "type": "string", "maxLength": 40 },
+        "formFeePaid": { "type": "boolean" },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "fatherName": { "type": "string", "maxLength": 120 },
+        "motherName": { "type": "string", "maxLength": 120 },
+        "fatherProfession": { "type": "string", "maxLength": 100 },
+        "motherProfession": { "type": "string", "maxLength": 100 },
+        "dateOfBirth": { "type": "string", "maxLength": 20 },
+        "age": { "type": "number" },
+        "gender": { "type": "string", "maxLength": 20 },
+        "aadhaarNo": { "type": "string", "maxLength": 20 },
+        "contactMobile1": { "type": "string", "maxLength": 20 },
+        "contactMobile2": { "type": "string", "maxLength": 20 },
+        "permanentAddress": { "type": "string", "maxLength": 240 },
+        "postOffice": { "type": "string", "maxLength": 80 },
+        "pinCode": { "type": "string", "maxLength": 12 },
+        "policeStation": { "type": "string", "maxLength": 80 },
+        "district": { "type": "string", "maxLength": 80 },
+        "state": { "type": "string", "maxLength": 80 },
+        "lastSchoolName": { "type": "string", "maxLength": 160 },
+        "lastClass": { "type": "string", "maxLength": 30 },
+        "lastRollNo": { "type": "string", "maxLength": 40 },
+        "lastDivision": { "type": "string", "maxLength": 30 },
+        "lastPercentage": { "type": "string", "maxLength": 16 },
+        "penNo": { "type": "string", "maxLength": 40 },
+        "classToBeAdmitted": { "type": "string", "maxLength": 20 },
+        "section": { "type": "string", "maxLength": 10 },
+        "rollNo": { "type": "string", "maxLength": 20 },
+        "admNo": { "type": "string", "maxLength": 40 },
+        "optionalSubject": { "type": "string", "maxLength": 60 },
+        "hobby1": { "type": "string", "maxLength": 80 },
+        "hobby2": { "type": "string", "maxLength": 80 },
+        "reasonForSchool": { "type": "string", "maxLength": 400 },
+        "photoDataUrl": { "type": "string", "maxLength": 260000 },
+        "documents": { "type": "object" },
+        "declarationAccepted": { "type": "boolean" },
+        "applicantSignature": { "type": "string", "maxLength": 120 },
+        "guardianSignature": { "type": "string", "maxLength": 120 },
+        "officeUse": { "type": "object" },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "session", "formNo", "studentName", "fatherName", "motherName", "classToBeAdmitted", "officeUse", "documents", "createdAt", "updatedAt"]
+    },
+    "SchoolSettings": {
+      "title": "School Settings",
+      "description": "School session, form/admission/receipt numbering, default fee, and signatory names.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "activeSession": { "type": "string", "maxLength": 20 },
+        "formPrefix": { "type": "string", "maxLength": 24 },
+        "nextFormNumber": { "type": "number" },
+        "admPrefix": { "type": "string", "maxLength": 24 },
+        "nextAdmNumber": { "type": "number" },
+        "receiptPrefix": { "type": "string", "maxLength": 24 },
+        "nextReceiptNumber": { "type": "number" },
+        "formFee": { "type": "number" },
+        "defaultAdmissionIncharge": { "type": "string", "maxLength": 100 },
+        "defaultPrincipal": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["ownerId", "activeSession", "formPrefix", "nextFormNumber", "admPrefix", "nextAdmNumber", "formFee", "updatedAt"]
+    },
+    "StaffRole": {
+      "title": "Staff Role Assignment",
+      "description": "Maps verified Google email addresses to school roles (Teacher or Accountant).",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "role": { "type": "string", "maxLength": 20 },
+        "assignedClass": { "type": "string", "maxLength": 30 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["email", "displayName", "role", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AttendanceRecord": {
+      "title": "Daily Attendance Sheet",
+      "description": "Class- and section-wise daily attendance sheet keyed by date_classKey_section.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "maxLength": 20 },
+        "className": { "type": "string", "maxLength": 20 },
+        "section": { "type": "string", "maxLength": 10 },
+        "session": { "type": "string", "maxLength": 20 },
+        "records": { "type": "object" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "markedBy": { "type": "string", "maxLength": 128 },
+        "markedByName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["date", "className", "section", "session", "records", "markedBy", "createdAt", "updatedAt"]
+    },
+    "FeeStructure": {
+      "title": "Class Fee Structure",
+      "description": "Standard annual/monthly fee schedule for a class.",
+      "type": "object",
+      "properties": {
+        "className": { "type": "string", "maxLength": 20 },
+        "admissionFee": { "type": "number" },
+        "monthlyTuition": { "type": "number" },
+        "examFee": { "type": "number" },
+        "annualCharges": { "type": "number" },
+        "transportFee": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["className", "admissionFee", "monthlyTuition", "examFee", "annualCharges", "transportFee", "updatedBy", "updatedAt"]
+    },
+    "FeePayment": {
+      "title": "Fee Payment & Receipt",
+      "description": "Recorded fee payment linked to a student with auto-numbered receipt.",
+      "type": "object",
+      "properties": {
+        "receiptNo": { "type": "string", "maxLength": 40 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "admNo": { "type": "string", "maxLength": 40 },
+        "className": { "type": "string", "maxLength": 20 },
+        "section": { "type": "string", "maxLength": 10 },
+        "session": { "type": "string", "maxLength": 20 },
+        "category": { "type": "string", "maxLength": 40 },
+        "monthLabel": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "discount": { "type": "number" },
+        "paymentMode": { "type": "string", "maxLength": 20 },
+        "paymentDate": { "type": "string", "maxLength": 20 },
+        "remarks": { "type": "string", "maxLength": 240 },
+        "recordedBy": { "type": "string", "maxLength": 128 },
+        "recordedByName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["receiptNo", "studentId", "studentName", "className", "session", "category", "amount", "paymentMode", "paymentDate", "recordedBy", "createdAt", "updatedAt"]
+    },
+    "Exam": {
+      "title": "Examination",
+      "description": "School exam definition with subject list and max/pass marks.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "maxLength": 100 },
+        "term": { "type": "string", "maxLength": 40 },
+        "className": { "type": "string", "maxLength": 20 },
+        "session": { "type": "string", "maxLength": 20 },
+        "startDate": { "type": "string", "maxLength": 20 },
+        "endDate": { "type": "string", "maxLength": 20 },
+        "subjects": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["name", "term", "className", "session", "subjects", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ExamMark": {
+      "title": "Student Exam Marks",
+      "description": "Marks obtained by one student in a specific exam, keyed by examId_studentId.",
+      "type": "object",
+      "properties": {
+        "examId": { "type": "string", "maxLength": 128 },
+        "studentId": { "type": "string", "maxLength": 128 },
+        "studentName": { "type": "string", "maxLength": 120 },
+        "className": { "type": "string", "maxLength": 20 },
+        "section": { "type": "string", "maxLength": 10 },
+        "rollNo": { "type": "string", "maxLength": 20 },
+        "admNo": { "type": "string", "maxLength": 40 },
+        "marks": { "type": "object" },
+        "remarks": { "type": "string", "maxLength": 240 },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["examId", "studentId", "studentName", "className", "marks", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "StaffMember": {
+      "title": "Teacher & Staff Profile",
+      "description": "Non-sensitive school faculty and administrative staff directory entry.",
+      "type": "object",
+      "properties": {
+        "employeeId": { "type": "string", "maxLength": 40 },
+        "name": { "type": "string", "maxLength": 120 },
+        "designation": { "type": "string", "maxLength": 80 },
+        "department": { "type": "string", "maxLength": 60 },
+        "subjects": { "type": "string", "maxLength": 160 },
+        "classTeacherOf": { "type": "string", "maxLength": 30 },
+        "qualification": { "type": "string", "maxLength": 100 },
+        "joiningDate": { "type": "string", "maxLength": 20 },
+        "status": { "type": "string", "maxLength": 20 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["employeeId", "name", "designation", "department", "status", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StaffPrivate": {
+      "title": "Staff Private Contact & Payroll",
+      "description": "Confidential staff contact and salary data restricted to Admin and Accountant.",
+      "type": "object",
+      "properties": {
+        "staffId": { "type": "string", "maxLength": 128 },
+        "phone": { "type": "string", "maxLength": 20 },
+        "email": { "type": "string", "maxLength": 160 },
+        "monthlySalary": { "type": "number" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["staffId", "phone", "email", "monthlySalary", "updatedBy", "updatedAt"]
+    },
+    "Timetable": {
+      "title": "Class Weekly Timetable",
+      "description": "Monday-Saturday period schedule for a class and section.",
+      "type": "object",
+      "properties": {
+        "className": { "type": "string", "maxLength": 20 },
+        "section": { "type": "string", "maxLength": 10 },
+        "session": { "type": "string", "maxLength": 20 },
+        "periods": { "type": "array" },
+        "schedule": { "type": "object" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["className", "section", "session", "periods", "schedule", "updatedBy", "createdAt", "updatedAt"]
+    },
+    "Notice": {
+      "title": "School Notice / Circular",
+      "description": "Internal or school-wide announcement, exam circular, or event notice.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 140 },
+        "body": { "type": "string", "maxLength": 2000 },
+        "category": { "type": "string", "maxLength": 30 },
+        "audience": { "type": "string", "maxLength": 40 },
+        "priority": { "type": "string", "maxLength": 20 },
+        "pinned": { "type": "boolean" },
+        "publishDate": { "type": "string", "maxLength": 20 },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "maxLength": 40 }
+      },
+      "required": ["title", "body", "category", "audience", "priority", "pinned", "publishDate", "authorId", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/admissions/{admissionId}": { "schema": "Admission", "description": "Student admission forms, register records, and full student profiles (Nursery-Class XII)." },
+    "/schoolSettings/{settingsId}": { "schema": "SchoolSettings", "description": "School session, numbering sequences, and signatory settings." },
+    "/staffRoles/{email}": { "schema": "StaffRole", "description": "RBAC role assignments (Teacher, Accountant) keyed by lowercase Google email." },
+    "/attendance/{attendanceId}": { "schema": "AttendanceRecord", "description": "Daily class/section attendance sheets." },
+    "/feeStructures/{classKey}": { "schema": "FeeStructure", "description": "Per-class standard fee structures." },
+    "/feePayments/{paymentId}": { "schema": "FeePayment", "description": "Recorded fee payments and printable receipts." },
+    "/exams/{examId}": { "schema": "Exam", "description": "Examination definitions and subject schemas." },
+    "/examMarks/{markId}": { "schema": "ExamMark", "description": "Student exam marks for report cards." },
+    "/staff/{staffId}": { "schema": "StaffMember", "description": "Non-sensitive teachers and staff directory." },
+    "/staffPrivate/{staffId}": { "schema": "StaffPrivate", "description": "Confidential staff contact and salary records (Admin/Accountant)." },
+    "/timetables/{timetableId}": { "schema": "Timetable", "description": "Weekly Monday-Saturday class timetables." },
+    "/notices/{noticeId}": { "schema": "Notice", "description": "School announcements and circulars." }
+  }
+}
