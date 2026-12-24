@@ -38,6 +38,7 @@ import {
   subscribeStaffPrivate,
   subscribeStaffRoles,
   subscribeTimetables,
+  updateFeePayment,
 } from './lib/smsService';
 import { createBlankAdmission, DEFAULT_SETTINGS } from './lib/constants';
 import {
@@ -70,6 +71,7 @@ import { TimetableView } from './components/TimetableView';
 import { NoticesView } from './components/NoticesView';
 import { SettingsRolesView } from './components/SettingsRolesView';
 import { StudentProfileModal } from './components/StudentProfileModal';
+import { StudentAccountModal } from './components/StudentAccountModal';
 
 type Toast = { type: 'success' | 'error'; message: string };
 
@@ -102,6 +104,7 @@ export default function App() {
   );
   const [saving, setSaving] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AdmissionRecord | null>(null);
+  const [accountStudent, setAccountStudent] = useState<AdmissionRecord | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [showExternalSignInLink, setShowExternalSignInLink] = useState<boolean>(() => {
     try {
@@ -401,6 +404,7 @@ export default function App() {
           onNewForm={handleNewForm}
           onView={(r) => setSelectedStudent(r)}
           onEdit={handleEditRecord}
+          onOpenAccount={(r) => setAccountStudent(r)}
           onPrintForm={handlePrintForm}
           onDelete={(id) => wrapAction(() => deleteAdmission(id), 'Admission record deleted.')}
           onSeedSamples={() =>
@@ -419,6 +423,7 @@ export default function App() {
           isSignedIn={Boolean(user)}
           onSignIn={handleSignIn}
           onViewStudent={(r) => setSelectedStudent(r)}
+          onOpenAccount={(r) => setAccountStudent(r)}
           onSaveSettings={(next) => wrapAction(() => saveSettings(next), 'School settings saved.')}
           onSeedSamples={() =>
             wrapAction(async () => {
@@ -456,6 +461,9 @@ export default function App() {
             wrapAction(async () => {
               await recordFeePayment(payment);
             }, `Receipt ${payment.receiptNo} recorded.`)
+          }
+          onUpdatePayment={(id, updates) =>
+            wrapAction(() => updateFeePayment(id, updates), `Receipt ${updates.receiptNo} updated.`)
           }
           onDeletePayment={(id) => wrapAction(() => deleteFeePayment(id), 'Fee receipt deleted.')}
           onSaveStructure={(s) =>
@@ -543,6 +551,10 @@ export default function App() {
           record={selectedStudent}
           onClose={() => setSelectedStudent(null)}
           onEdit={handleEditRecord}
+          onOpenAccount={(r) => {
+            setSelectedStudent(null);
+            setAccountStudent(r);
+          }}
           onPrint={handlePrintForm}
           onDelete={(id) => wrapAction(() => deleteAdmission(id), 'Admission record deleted.')}
           onSaveOfficeUse={(id, officeUse: OfficeUseData, admNo?: string) =>
@@ -556,6 +568,26 @@ export default function App() {
               throw err;
             }
           }}
+        />
+      )}
+
+      {accountStudent && (
+        <StudentAccountModal
+          student={accountStudent}
+          role={role}
+          settings={settings}
+          allPayments={feePayments}
+          structures={feeStructures}
+          onClose={() => setAccountStudent(null)}
+          onRecordPayment={(payment) =>
+            wrapAction(async () => {
+              await recordFeePayment(payment);
+            }, `Receipt ${payment.receiptNo} recorded.`)
+          }
+          onUpdatePayment={(id, updates) =>
+            wrapAction(() => updateFeePayment(id, updates), `Receipt ${updates.receiptNo} updated.`)
+          }
+          onDeletePayment={(id) => wrapAction(() => deleteFeePayment(id), 'Fee receipt deleted.')}
         />
       )}
     </AppShell>

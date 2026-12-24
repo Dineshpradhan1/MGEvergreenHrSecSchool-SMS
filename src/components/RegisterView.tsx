@@ -11,6 +11,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Wallet,
   XCircle,
 } from 'lucide-react';
 import { AdmissionRecord } from '../types/admission';
@@ -29,6 +30,7 @@ interface RegisterViewProps {
   onNewForm: () => void;
   onView: (record: AdmissionRecord) => void;
   onEdit: (record: AdmissionRecord) => void;
+  onOpenAccount: (record: AdmissionRecord) => void;
   onPrintForm: (record: AdmissionRecord) => void;
   onDelete: (id: string) => Promise<void>;
   onSeedSamples: () => Promise<void>;
@@ -42,6 +44,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   onNewForm,
   onView,
   onEdit,
+  onOpenAccount,
   onPrintForm,
   onDelete,
   onSeedSamples,
@@ -450,6 +453,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                       </td>
                       <td className="no-print px-2 py-2">
                         <div className="flex items-center justify-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onOpenAccount(r)}
+                            title="Open student fees, receipts & account"
+                            className="inline-flex items-center gap-1 rounded-md border border-evergreen-700/40 bg-evergreen-50 px-2 py-1 text-[11px] font-bold text-evergreen-900 transition hover:bg-evergreen-800 hover:text-white"
+                          >
+                            <Wallet className="h-3 w-3" />
+                            <span>Account</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => onView(r)}

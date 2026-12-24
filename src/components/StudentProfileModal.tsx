@@ -10,6 +10,7 @@ import {
   Save,
   Trash2,
   UserCircle2,
+  Wallet,
   X,
   XCircle,
 } from 'lucide-react';
@@ -25,6 +26,7 @@ interface StudentProfileModalProps {
   record: AdmissionRecord;
   onClose: () => void;
   onEdit: (record: AdmissionRecord) => void;
+  onOpenAccount: (record: AdmissionRecord) => void;
   onPrint: (record: AdmissionRecord) => void;
   onDelete: (id: string) => Promise<void>;
   onSaveOfficeUse: (id: string, officeUse: OfficeUseData, admNo?: string) => Promise<void>;
@@ -35,6 +37,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   record,
   onClose,
   onEdit,
+  onOpenAccount,
   onPrint,
   onDelete,
   onSaveOfficeUse,
@@ -443,6 +446,14 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
             {deleting ? 'Deleting...' : 'Delete Record'}
           </button>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenAccount(record)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-evergreen-700 bg-evergreen-50 px-3 py-1.5 text-xs font-bold text-evergreen-900 hover:bg-evergreen-100"
+            >
+              <Wallet className="h-3.5 w-3.5" />
+              Account &amp; Fees
+            </button>
             <button
               type="button"
               onClick={() => onPrint(record)}

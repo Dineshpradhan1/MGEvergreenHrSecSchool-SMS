@@ -1,11 +1,16 @@
 import React, { useMemo, useState } from 'react';
 import {
+  CreditCard,
   Download,
+  Edit3,
   IndianRupee,
+  LayoutGrid,
+  List,
   LogIn,
   Plus,
   Printer,
   Save,
+  Search,
   Trash2,
   X,
 } from 'lucide-react';
@@ -39,6 +44,26 @@ interface FeesViewProps {
   onRecordPayment: (
     payment: Omit<FeePayment, 'id' | 'recordedBy' | 'recordedByName' | 'createdAt' | 'updatedAt'>
   ) => Promise<void>;
+  onUpdatePayment: (
+    id: string,
+    updates: Pick<
+      FeePayment,
+      | 'receiptNo'
+      | 'studentName'
+      | 'admNo'
+      | 'className'
+      | 'section'
+      | 'session'
+      | 'category'
+      | 'monthLabel'
+      | 'amount'
+      | 'discount'
+      | 'paymentMode'
+      | 'paymentDate'
+      | 'remarks'
+      | 'recordedByName'
+    >
+  ) => Promise<void>;
   onDeletePayment: (id: string) => Promise<void>;
   onSaveStructure: (structure: Omit<FeeStructure, 'id' | 'updatedBy' | 'updatedAt'>) => Promise<void>;
 }
@@ -52,10 +77,17 @@ export const FeesView: React.FC<FeesViewProps> = ({
   structures,
   onSignIn,
   onRecordPayment,
+  onUpdatePayment,
   onDeletePayment,
   onSaveStructure,
 }) => {
-  const [tab, setTab] = useState<'collect' | 'ledger' | 'structure'>('collect');
+  const [tab, setTab] = useState<'collect' | 'ledger' | 'structure'>('ledger');
+  const [ledgerViewMode, setLedgerViewMode] = useState<'cards' | 'table'>('cards');
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [classFilter, setClassFilter] = useState('ALL');
+  const [modeFilter, setModeFilter] = useState('ALL');
+
   const [selectedStudentId, setSelectedStudentId] = useState('');
   const [category, setCategory] = useState<FeeCategory>('Tuition Fee');
   const [monthLabel, setMonthLabel] = useState('June');
@@ -65,7 +97,9 @@ export const FeesView: React.FC<FeesViewProps> = ({
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [remarks, setRemarks] = useState('');
   const [saving, setSaving] = useState(false);
+
   const [receiptModal, setReceiptModal] = useState<FeePayment | null>(null);
+  const [editingPayment, setEditingPayment] = useState<FeePayment | null>(null);
   const [structureClass, setStructureClass] = useState<SchoolClass>('Class XI');
   const [draftStructure, setDraftStructure] = useState<FeeStructure>(() =>
     getEffectiveFeeStructure('Class XI', structures)
@@ -95,6 +129,20 @@ export const FeesView: React.FC<FeesViewProps> = ({
     (settings.nextReceiptNumber || 1) + payments.length
   ).padStart(3, '0')}`;
 
+  const filteredPayments = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return payments.filter((p) => {
+      if (categoryFilter !== 'ALL' && p.category !== categoryFilter) return false;
+      if (classFilter !== 'ALL' && p.className !== classFilter) return false;
+      if (modeFilter !== 'ALL' && p.paymentMode !== modeFilter) return false;
+      if (!q) return true;
+      return [p.receiptNo, p.studentName, p.admNo, p.className, p.category, p.monthLabel, p.remarks]
+        .join(' ')
+        .toLowerCase()
+        .includes(q);
+    });
+  }, [payments, search, categoryFilter, classFilter, modeFilter]);
+
   const totals = useMemo(() => {
     const collected = payments.reduce(
       (sum, p) => sum + Math.max(0, (p.amount || 0) - (p.discount || 0)),
@@ -122,8 +170,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
         session: settings.activeSession,
         category,
         monthLabel,
-        amount: Number(amount) || 0,
-        discount: Number(discount) || 0,
+        amount: Math.max(0, Math.round(Number(amount) || 0)),
+        discount: Math.max(0, Math.round(Number(discount) || 0)),
         paymentMode,
         paymentDate,
         remarks,
@@ -138,6 +186,33 @@ export const FeesView: React.FC<FeesViewProps> = ({
       });
       setRemarks('');
       setDiscount('0');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingPayment?.id) return;
+    setSaving(true);
+    try {
+      await onUpdatePayment(editingPayment.id, {
+        receiptNo: editingPayment.receiptNo,
+        studentName: editingPayment.studentName,
+        admNo: editingPayment.admNo,
+        className: editingPayment.className,
+        section: editingPayment.section,
+        session: editingPayment.session,
+        category: editingPayment.category,
+        monthLabel: editingPayment.monthLabel,
+        amount: editingPayment.amount,
+        discount: editingPayment.discount || 0,
+        paymentMode: editingPayment.paymentMode,
+        paymentDate: editingPayment.paymentDate,
+        remarks: editingPayment.remarks || '',
+        recordedByName: editingPayment.recordedByName,
+      });
+      setEditingPayment(null);
     } finally {
       setSaving(false);
     }
@@ -184,13 +259,14 @@ export const FeesView: React.FC<FeesViewProps> = ({
         <div>
           <h1 className="text-xl font-extrabold text-evergreen-950">Fee Collection &amp; Receipts</h1>
           <p className="text-xs text-stone-600">
-            Collect student fees, issue printable receipts, and manage class-wise fee schedules.
+            Collect student fees, view every record in Card or Table view, edit/delete entries, and
+            print receipts.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1 rounded-lg border border-stone-200 bg-white p-1">
           {([
+            ['ledger', 'Fee Ledger (Cards & Table)'],
             ['collect', 'Collect Fee'],
-            ['ledger', 'Fee Ledger'],
             ['structure', 'Fee Structure'],
           ] as const).map(([id, label]) => (
             <button
@@ -361,90 +437,261 @@ export const FeesView: React.FC<FeesViewProps> = ({
       )}
 
       {tab === 'ledger' && (
-        <div className="no-print space-y-3">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              disabled={payments.length === 0}
-              onClick={() => exportFeesCsv(payments)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-xs font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+        <div className="no-print space-y-4">
+          {/* Toolbar: Search, Filters, Card/Table Toggle & Export */}
+          <div className="grid grid-cols-1 gap-2.5 rounded-xl border border-stone-200 bg-white p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-6">
+            <div className="relative lg:col-span-2">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-stone-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search receipt, student, Adm. No., remarks..."
+                className="w-full rounded-lg border border-stone-300 bg-stone-50 py-1.5 pl-9 pr-3 text-xs focus:border-evergreen-700 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
             >
-              <Download className="h-3.5 w-3.5" /> Export Fee Ledger CSV
-            </button>
+              <option value="ALL">All Categories</option>
+              {FEE_CATEGORIES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              value={classFilter}
+              onChange={(e) => setClassFilter(e.target.value)}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">All Classes</option>
+              {ALL_CLASSES.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <select
+              value={modeFilter}
+              onChange={(e) => setModeFilter(e.target.value)}
+              className="rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs"
+            >
+              <option value="ALL">All Modes</option>
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+              <option value="Bank Transfer">Bank Transfer</option>
+              <option value="Cheque">Cheque</option>
+            </select>
+            <div className="flex items-center justify-end gap-1.5">
+              <div className="inline-flex rounded-lg border border-stone-300 bg-stone-100 p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setLedgerViewMode('cards')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
+                    ledgerViewMode === 'cards' ? 'bg-white text-evergreen-900 shadow-xs' : 'text-stone-600'
+                  }`}
+                >
+                  <LayoutGrid className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLedgerViewMode('table')}
+                  className={`inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold ${
+                    ledgerViewMode === 'table' ? 'bg-white text-evergreen-900 shadow-xs' : 'text-stone-600'
+                  }`}
+                >
+                  <List className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={filteredPayments.length === 0}
+                onClick={() => exportFeesCsv(filteredPayments)}
+                title="Export CSV"
+                className="inline-flex items-center gap-1 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 text-xs font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-50"
+              >
+                <Download className="h-3.5 w-3.5" /> CSV
+              </button>
+            </div>
           </div>
-          <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
-            <div className="register-scroll overflow-x-auto">
-              <table className="w-full min-w-[850px] border-collapse text-left text-xs">
-                <thead>
-                  <tr className="bg-evergreen-900 text-white">
-                    <th className="px-3 py-2.5">Receipt</th>
-                    <th className="px-3 py-2.5">Date</th>
-                    <th className="px-3 py-2.5">Student / Class</th>
-                    <th className="px-3 py-2.5">Category &amp; Period</th>
-                    <th className="px-3 py-2.5 text-right">Net Paid</th>
-                    <th className="px-3 py-2.5">Mode</th>
-                    <th className="px-3 py-2.5 text-center">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-stone-200">
-                  {payments.map((p) => (
-                    <tr key={p.id} className="hover:bg-evergreen-50/40">
-                      <td className="px-3 py-2 font-mono font-bold text-evergreen-900">
-                        {p.receiptNo}
-                      </td>
-                      <td className="px-3 py-2">{formatDateDisplay(p.paymentDate)}</td>
-                      <td className="px-3 py-2">
-                        <div className="font-bold text-stone-900">{p.studentName}</div>
-                        <div className="text-[10px] text-stone-500">
-                          {p.className} ({p.section}) • {p.admNo || '—'}
-                        </div>
-                      </td>
-                      <td className="px-3 py-2">
-                        <div className="font-semibold">{p.category}</div>
-                        <div className="text-[10px] text-stone-500">{p.monthLabel}</div>
-                      </td>
-                      <td className="px-3 py-2 text-right font-extrabold text-emerald-800">
-                        {formatCurrency(Math.max(0, (p.amount || 0) - (p.discount || 0)))}
-                      </td>
-                      <td className="px-3 py-2">{p.paymentMode}</td>
-                      <td className="px-3 py-2">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setReceiptModal(p)}
-                            className="rounded p-1.5 text-evergreen-800 hover:bg-evergreen-100"
-                            title="Print receipt"
-                          >
-                            <Printer className="h-3.5 w-3.5" />
-                          </button>
-                          {isAdmin && p.id && (
+
+          {filteredPayments.length === 0 ? (
+            <div className="rounded-xl border border-stone-200 bg-white p-10 text-center text-sm text-stone-500">
+              {payments.length === 0
+                ? 'No fee payments recorded yet. Open a student Account or switch to "Collect Fee".'
+                : 'No fee records match your search or filters.'}
+            </div>
+          ) : ledgerViewMode === 'cards' ? (
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredPayments.map((p) => {
+                const net = Math.max(0, (p.amount || 0) - (p.discount || 0));
+                return (
+                  <div
+                    key={p.id || p.receiptNo}
+                    className="flex flex-col justify-between rounded-xl border border-stone-200 bg-white p-4 shadow-xs transition hover:border-evergreen-700/60 hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="rounded bg-evergreen-50 px-2 py-0.5 font-mono text-[11px] font-bold text-evergreen-900 ring-1 ring-evergreen-700/20">
+                          {p.receiptNo}
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-evergreen-950">
+                          <CreditCard className="h-3 w-3" /> {p.paymentMode}
+                        </span>
+                      </div>
+                      <h4 className="mt-2 truncate text-sm font-extrabold text-stone-900">
+                        {p.studentName}
+                      </h4>
+                      <p className="text-[11px] text-stone-500">
+                        {p.className} (Sec {p.section}) • Adm: {p.admNo || '—'}
+                      </p>
+                      <div className="mt-2.5 flex items-center justify-between text-xs font-bold text-evergreen-900">
+                        <span>{p.category} ({p.monthLabel})</span>
+                        <span className="text-[11px] font-medium text-stone-500">
+                          {formatDateDisplay(p.paymentDate)}
+                        </span>
+                      </div>
+                      <div className="mt-2 flex items-baseline justify-between rounded-lg bg-emerald-50 px-3 py-2">
+                        <span className="text-[11px] font-semibold text-emerald-800">Net Paid</span>
+                        <span className="text-base font-extrabold text-emerald-900">
+                          {formatCurrency(net)}
+                        </span>
+                      </div>
+                      <div className="mt-1.5 flex justify-between text-[11px] text-stone-500">
+                        <span>Gross: {formatCurrency(p.amount)}</span>
+                        <span>Discount: {formatCurrency(p.discount || 0)}</span>
+                      </div>
+                      {p.remarks && (
+                        <p className="mt-1.5 rounded bg-stone-50 px-2 py-1 text-[11px] italic text-stone-600">
+                          {p.remarks}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-stone-100 pt-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setReceiptModal(p)}
+                        className="inline-flex items-center gap-1 rounded-md border border-evergreen-700/40 bg-evergreen-50 px-2.5 py-1 text-[11px] font-bold text-evergreen-900 hover:bg-evergreen-100"
+                      >
+                        <Printer className="h-3 w-3" /> Receipt
+                      </button>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={!isAdmin}
+                          onClick={() => setEditingPayment({ ...p })}
+                          title={isAdmin ? 'Edit fee entry' : 'Admin only'}
+                          className="inline-flex items-center gap-1 rounded-md border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-bold text-stone-700 hover:bg-gold-50 hover:text-evergreen-950 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Edit3 className="h-3 w-3" /> Edit
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!isAdmin}
+                          onClick={() => {
+                            if (p.id && window.confirm(`Delete receipt ${p.receiptNo}?`)) {
+                              onDeletePayment(p.id);
+                            }
+                          }}
+                          title={isAdmin ? 'Delete fee entry' : 'Admin only'}
+                          className="inline-flex items-center gap-1 rounded-md border border-red-200 bg-white px-2.5 py-1 text-[11px] font-bold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3 w-3" /> Delete
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-xl border border-stone-300 bg-white shadow-sm">
+              <div className="register-scroll overflow-x-auto">
+                <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="bg-evergreen-900 text-white">
+                      <th className="px-3 py-2.5">Receipt</th>
+                      <th className="px-3 py-2.5">Date</th>
+                      <th className="px-3 py-2.5">Student / Class</th>
+                      <th className="px-3 py-2.5">Category &amp; Period</th>
+                      <th className="px-3 py-2.5 text-right">Gross</th>
+                      <th className="px-3 py-2.5 text-right">Discount</th>
+                      <th className="px-3 py-2.5 text-right">Net Paid</th>
+                      <th className="px-3 py-2.5">Mode</th>
+                      <th className="px-3 py-2.5 text-center">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-stone-200">
+                    {filteredPayments.map((p) => (
+                      <tr key={p.id || p.receiptNo} className="hover:bg-evergreen-50/40">
+                        <td className="px-3 py-2 font-mono font-bold text-evergreen-900">
+                          {p.receiptNo}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">{formatDateDisplay(p.paymentDate)}</td>
+                        <td className="px-3 py-2">
+                          <div className="font-bold text-stone-900">{p.studentName}</div>
+                          <div className="text-[10px] text-stone-500">
+                            {p.className} ({p.section}) • {p.admNo || '—'}
+                          </div>
+                        </td>
+                        <td className="px-3 py-2">
+                          <div className="font-semibold">{p.category}</div>
+                          <div className="text-[10px] text-stone-500">{p.monthLabel}</div>
+                        </td>
+                        <td className="px-3 py-2 text-right">{formatCurrency(p.amount)}</td>
+                        <td className="px-3 py-2 text-right text-sky-700">{formatCurrency(p.discount || 0)}</td>
+                        <td className="px-3 py-2 text-right font-extrabold text-emerald-800">
+                          {formatCurrency(Math.max(0, (p.amount || 0) - (p.discount || 0)))}
+                        </td>
+                        <td className="px-3 py-2">{p.paymentMode}</td>
+                        <td className="px-3 py-2">
+                          <div className="flex items-center justify-center gap-1">
                             <button
                               type="button"
+                              onClick={() => setReceiptModal(p)}
+                              className="rounded p-1.5 text-evergreen-800 hover:bg-evergreen-100"
+                              title="Print receipt"
+                            >
+                              <Printer className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!isAdmin}
+                              onClick={() => setEditingPayment({ ...p })}
+                              title={isAdmin ? 'Edit fee entry' : 'Admin only'}
+                              className="rounded p-1.5 text-stone-600 hover:bg-gold-100 hover:text-evergreen-950 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={!isAdmin}
                               onClick={() => {
-                                if (window.confirm(`Delete receipt ${p.receiptNo}?`)) {
-                                  onDeletePayment(p.id!);
+                                if (p.id && window.confirm(`Delete receipt ${p.receiptNo}?`)) {
+                                  onDeletePayment(p.id);
                                 }
                               }}
-                              className="rounded p-1.5 text-stone-400 hover:bg-red-100 hover:text-red-700"
+                              title={isAdmin ? 'Delete fee entry' : 'Admin only'}
+                              className="rounded p-1.5 text-stone-400 hover:bg-red-100 hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                  {payments.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="p-8 text-center text-stone-500">
-                        No fee payments recorded yet.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-          </div>
+          )}
+
+          {!isAdmin && payments.length > 0 && (
+            <p className="text-[11px] text-stone-500">
+              Note: Edit and Delete on issued receipts are restricted to the Admin / Principal
+              account to preserve receipt audit integrity.
+            </p>
+          )}
         </div>
       )}
 
@@ -508,6 +755,154 @@ export const FeesView: React.FC<FeesViewProps> = ({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {/* Edit Fee Payment Modal */}
+      {editingPayment && isAdmin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 p-4">
+          <form
+            onSubmit={handleSaveEdit}
+            className="w-full max-w-lg rounded-xl border-2 border-evergreen-800 bg-white p-5 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-stone-200 pb-2">
+              <h3 className="text-sm font-extrabold text-evergreen-950">
+                Edit Fee Entry — {editingPayment.receiptNo}
+              </h3>
+              <button type="button" onClick={() => setEditingPayment(null)}>
+                <X className="h-5 w-5 text-stone-500" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
+              <div>
+                <label className="font-bold">Receipt No.</label>
+                <input
+                  required
+                  value={editingPayment.receiptNo}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, receiptNo: e.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 font-mono"
+                />
+              </div>
+              <div>
+                <label className="font-bold">Payment Date</label>
+                <input
+                  type="date"
+                  required
+                  value={editingPayment.paymentDate}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, paymentDate: e.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div>
+                <label className="font-bold">Category</label>
+                <select
+                  value={editingPayment.category}
+                  onChange={(e) =>
+                    setEditingPayment({
+                      ...editingPayment,
+                      category: e.target.value as FeeCategory,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                >
+                  {FEE_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold">Month / Period</label>
+                <select
+                  value={editingPayment.monthLabel}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, monthLabel: e.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                >
+                  {MONTHS_LIST.map((m) => (
+                    <option key={m} value={m}>{m}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold">Gross Amount (₹)</label>
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={editingPayment.amount}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, amount: Number(e.target.value) || 0 })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5 font-bold"
+                />
+              </div>
+              <div>
+                <label className="font-bold">Discount (₹)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={editingPayment.discount}
+                  onChange={(e) =>
+                    setEditingPayment({
+                      ...editingPayment,
+                      discount: Number(e.target.value) || 0,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold">Payment Mode</label>
+                <select
+                  value={editingPayment.paymentMode}
+                  onChange={(e) =>
+                    setEditingPayment({
+                      ...editingPayment,
+                      paymentMode: e.target.value as PaymentMode,
+                    })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                  <option value="Cheque">Cheque</option>
+                </select>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold">Remarks</label>
+                <input
+                  type="text"
+                  value={editingPayment.remarks}
+                  onChange={(e) =>
+                    setEditingPayment({ ...editingPayment, remarks: e.target.value })
+                  }
+                  className="mt-1 w-full rounded border border-stone-300 px-2.5 py-1.5"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingPayment(null)}
+                className="rounded-lg border border-stone-300 px-3 py-1.5 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-evergreen-800 px-4 py-1.5 text-xs font-bold text-white"
+              >
+                <Save className="h-3.5 w-3.5" /> {saving ? 'Saving...' : 'Update Fee Entry'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

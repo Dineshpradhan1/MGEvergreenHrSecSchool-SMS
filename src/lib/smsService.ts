@@ -231,6 +231,53 @@ export async function recordFeePayment(
   }
 }
 
+export async function updateFeePayment(
+  id: string,
+  updates: Pick<
+    FeePayment,
+    | 'receiptNo'
+    | 'studentName'
+    | 'admNo'
+    | 'className'
+    | 'section'
+    | 'session'
+    | 'category'
+    | 'monthLabel'
+    | 'amount'
+    | 'discount'
+    | 'paymentMode'
+    | 'paymentDate'
+    | 'remarks'
+    | 'recordedByName'
+  >
+): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in required.');
+  const gross = Math.max(0, Math.round(Number(updates.amount) || 0));
+  const disc = Math.min(gross, Math.max(0, Math.round(Number(updates.discount) || 0)));
+  try {
+    await updateDoc(doc(db, 'feePayments', id), {
+      receiptNo: updates.receiptNo.trim(),
+      studentName: updates.studentName.trim().toUpperCase(),
+      admNo: updates.admNo.trim(),
+      className: updates.className,
+      section: updates.section,
+      session: updates.session.trim(),
+      category: updates.category,
+      monthLabel: updates.monthLabel,
+      amount: gross,
+      discount: disc,
+      paymentMode: updates.paymentMode,
+      paymentDate: updates.paymentDate,
+      remarks: updates.remarks.trim(),
+      recordedByName: updates.recordedByName.trim(),
+      updatedAt: new Date().toISOString(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `feePayments/${id}`);
+  }
+}
+
 export async function deleteFeePayment(id: string) {
   try {
     await deleteDoc(doc(db, 'feePayments', id));

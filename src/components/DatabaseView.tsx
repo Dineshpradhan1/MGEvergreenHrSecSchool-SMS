@@ -12,6 +12,7 @@ import {
   Settings,
   Sparkles,
   UserCircle2,
+  Wallet,
 } from 'lucide-react';
 import { AdmissionRecord, SchoolSettings } from '../types/admission';
 import {
@@ -26,6 +27,7 @@ interface DatabaseViewProps {
   isSignedIn: boolean;
   onSignIn: () => void;
   onViewStudent: (record: AdmissionRecord) => void;
+  onOpenAccount: (record: AdmissionRecord) => void;
   onSaveSettings: (settings: SchoolSettings) => Promise<void>;
   onSeedSamples: () => Promise<void>;
 }
@@ -36,6 +38,7 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
   isSignedIn,
   onSignIn,
   onViewStudent,
+  onOpenAccount,
   onSaveSettings,
   onSeedSamples,
 }) => {
@@ -299,58 +302,77 @@ export const DatabaseView: React.FC<DatabaseViewProps> = ({
                 const docs = getDocumentCompletion(r);
                 const status = r.officeUse?.status || 'Pending';
                 return (
-                  <button
+                  <div
                     key={r.id || r.formNo}
-                    type="button"
-                    onClick={() => onViewStudent(r)}
-                    className="flex items-start gap-3.5 rounded-xl border border-stone-200 bg-white p-4 text-left shadow-xs transition hover:border-evergreen-700 hover:shadow-md"
+                    className="flex flex-col justify-between gap-3 rounded-xl border border-stone-200 bg-white p-4 text-left shadow-xs transition hover:border-evergreen-700 hover:shadow-md"
                   >
-                    {r.photoDataUrl ? (
-                      <img
-                        src={r.photoDataUrl}
-                        alt={r.studentName}
-                        className="h-16 w-14 shrink-0 rounded-md border border-stone-300 object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-evergreen-50 text-evergreen-700">
-                        <UserCircle2 className="h-8 w-8" />
-                      </div>
-                    )}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <h4 className="truncate text-sm font-extrabold text-stone-900">
-                          {r.studentName}
-                        </h4>
-                        <span
-                          className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            status === 'Granted'
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : status === 'Rejected'
-                                ? 'bg-red-100 text-red-800'
-                                : 'bg-amber-100 text-amber-800'
-                          }`}
-                        >
-                          {status}
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-[11px] font-semibold text-evergreen-800">
-                        {r.classToBeAdmitted} • {r.formNo}
-                        {r.officeUse?.admNo ? ` • ${r.officeUse.admNo}` : ''}
-                      </p>
-                      <p className="mt-1 truncate text-[11px] text-stone-500">
-                        {r.optionalSubject || 'Subject not selected'}
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-600">
-                        <span className="inline-flex items-center gap-1">
-                          <Phone className="h-3 w-3 text-stone-400" />
-                          {r.contactMobile1 || '—'}
-                        </span>
-                        <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold">
-                          Docs {docs.submitted}/{docs.total}
-                        </span>
+                    <div
+                      onClick={() => onViewStudent(r)}
+                      className="flex cursor-pointer items-start gap-3.5"
+                    >
+                      {r.photoDataUrl ? (
+                        <img
+                          src={r.photoDataUrl}
+                          alt={r.studentName}
+                          className="h-16 w-14 shrink-0 rounded-md border border-stone-300 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-md border border-stone-200 bg-evergreen-50 text-evergreen-700">
+                          <UserCircle2 className="h-8 w-8" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <h4 className="truncate text-sm font-extrabold text-stone-900">
+                            {r.studentName}
+                          </h4>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              status === 'Granted'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : status === 'Rejected'
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {status}
+                          </span>
+                        </div>
+                        <p className="mt-0.5 text-[11px] font-semibold text-evergreen-800">
+                          {r.classToBeAdmitted} (Sec {r.section || 'A'}) • {r.formNo}
+                          {r.officeUse?.admNo ? ` • ${r.officeUse.admNo}` : ''}
+                        </p>
+                        <p className="mt-1 truncate text-[11px] text-stone-500">
+                          {r.optionalSubject || 'Subject not selected'}
+                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-stone-600">
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-stone-400" />
+                            {r.contactMobile1 || '—'}
+                          </span>
+                          <span className="rounded bg-stone-100 px-1.5 py-0.5 text-[10px] font-semibold">
+                            Docs {docs.submitted}/{docs.total}
+                          </span>
+                        </div>
                       </div>
                     </div>
-                  </button>
+                    <div className="flex items-center justify-end gap-2 border-t border-stone-100 pt-2">
+                      <button
+                        type="button"
+                        onClick={() => onViewStudent(r)}
+                        className="rounded-md border border-stone-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        Profile
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAccount(r)}
+                        className="inline-flex items-center gap-1 rounded-md border border-evergreen-700/40 bg-evergreen-50 px-2.5 py-1 text-[11px] font-bold text-evergreen-900 hover:bg-evergreen-800 hover:text-white"
+                      >
+                        <Wallet className="h-3 w-3" /> Account
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
             </div>
