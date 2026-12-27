@@ -26,13 +26,13 @@ export type OptionalSubject =
   | 'Alternative English'
   | '';
 
-export type UserRole = 'Admin' | 'Teacher' | 'Accountant' | '';
+export type UserRole = 'Admin' | 'Developer' | 'Teacher' | 'Accountant' | '';
 
 export interface StaffRoleRecord {
   id?: string;
   email: string;
   displayName: string;
-  role: 'Teacher' | 'Accountant';
+  role: 'Teacher' | 'Accountant' | 'Developer';
   assignedClass: string;
   createdBy: string;
   createdAt: string;
@@ -147,6 +147,12 @@ export interface AttendanceRecord {
   updatedAt: string;
 }
 
+export interface CustomFeeItem {
+  name: string;
+  amount: number;
+  frequency: 'One-time' | 'Monthly' | 'Annual';
+}
+
 export interface FeeStructure {
   id?: string;
   className: SchoolClass;
@@ -155,6 +161,7 @@ export interface FeeStructure {
   examFee: number;
   annualCharges: number;
   transportFee: number;
+  customItems?: CustomFeeItem[];
   updatedBy: string;
   updatedAt: string;
 }
@@ -305,10 +312,12 @@ export type AppView =
   | 'form'
   | 'register'
   | 'database'
+  | 'idcards'
   | 'attendance'
   | 'fees'
   | 'exams'
   | 'staff'
   | 'timetable'
   | 'notices'
+  | 'reports'
   | 'settings';

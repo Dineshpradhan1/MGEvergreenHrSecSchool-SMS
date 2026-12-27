@@ -8,7 +8,7 @@ import {
   SchoolClass,
   UserRole,
 } from '../types/admission';
-import { ALL_CLASSES, getDefaultSubjectsForClass, SCHOOL_INFO } from '../lib/constants';
+import { ALL_CLASSES, getDefaultSubjectsForClass, isAdminRole, SCHOOL_INFO } from '../lib/constants';
 import { computeGradeAndDivision, formatDateDisplay } from '../lib/utils';
 
 interface ExamsViewProps {
@@ -58,7 +58,8 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
   const [drafts, setDrafts] = useState<Record<string, Record<string, string>>>({});
   const [draftRemarks, setDraftRemarks] = useState<Record<string, string>>({});
 
-  const canEdit = role === 'Admin' || role === 'Teacher';
+  const isAdmin = isAdminRole(role);
+  const canEdit = isAdmin || role === 'Teacher';
   const activeExam = exams.find((e) => e.id === selectedExamId) || exams[0] || null;
 
   const examStudents = useMemo(() => {
@@ -315,7 +316,7 @@ export const ExamsView: React.FC<ExamsViewProps> = ({
                 </option>
               ))}
             </select>
-            {role === 'Admin' && activeExam?.id && (
+            {isAdmin && activeExam?.id && (
               <button
                 type="button"
                 onClick={() => {

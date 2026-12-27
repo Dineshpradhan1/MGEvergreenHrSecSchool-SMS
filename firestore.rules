@@ -3,9 +3,9 @@ rules_version = '2';
 // Assumed Data Model (M.G. Evergreen Hr. Secondary School — Full SMS, Nursery–Class XII):
 //   admissions/{admissionId}: Student admission forms, register records, & profiles (backward-compatible v1+v2 fields).
 //   schoolSettings/{settingsId}: Shared school session, form/admission/receipt numbering, & signatory defaults (doc ID: 'main').
-//   staffRoles/{email}: RBAC role assignments (Teacher | Accountant) keyed by lowercase verified email.
+//   staffRoles/{email}: RBAC role assignments (Teacher | Accountant | Developer) keyed by lowercase verified email.
 //   attendance/{attendanceId}: Daily class/section attendance sheets (records map <= 150 entries).
-//   feeStructures/{classKey}: Standard per-class fee schedules.
+//   feeStructures/{classKey}: Standard per-class fee schedules with optional customItems list (<= 20).
 //   feePayments/{paymentId}: Recorded fee payments and append-only receipt ledger (student-linked).
 //   exams/{examId}: Examination definitions with subjects list (<= 20).
 //   examMarks/{markId}: Per-student exam marks keyed by examId_studentId.
@@ -14,19 +14,20 @@ rules_version = '2';
 //   timetables/{timetableId}: Weekly Mon-Sat period schedules per class & section.
 //   notices/{noticeId}: School announcements and circulars.
 //
-// Access Matrix (Single bootstrapped Admin: dineshpradhan9844@gmail.com with email_verified == true):
-//   staffRoles/{email}: get -> Admin or matching verified email; list/create/update/delete -> Admin only.
+// Access Matrix (Primary Admin: dineshpradhan9844@gmail.com verified; Secondary Admin: Developer role assigned by Primary Admin):
+//   isAdmin() = isPrimaryAdmin() || hasRole('Developer').
+//   staffRoles/{email}: get -> Admin/Developer or matching verified email; list -> Admin/Developer; create/update/delete -> Primary Admin only.
 //   schoolSettings/{settingsId}: get -> school staff or verified legacy doc owner; list -> denied;
-//     create/delete -> Admin only; update -> Admin (full) OR Accountant incrementing nextFormNumber (+1) / nextAdmNumber (+0/+1) only.
-//   admissions/{admissionId}: get/list -> school staff; create/update -> Admin or Accountant; delete -> Admin only.
-//   attendance, examMarks, timetables: get/list -> school staff; create/update -> Admin or Teacher (keys frozen on update); delete -> Admin only.
-//   exams: get/list -> school staff; create -> Admin or Teacher; update -> Admin or creating Teacher; delete -> Admin only.
-//   feePayments: get/list/create -> Admin or Accountant (linked student must exist); update/delete -> Admin only (append-only for Accountants).
-//   feeStructures: get/list -> Admin or Accountant; create/update/delete -> Admin only.
-//   staff: get/list -> school staff; create/update/delete -> Admin only.
-//   staffPrivate: get/list -> Admin or Accountant; create/update/delete -> Admin only.
-//   notices: get/list -> school staff; create -> Admin or Teacher (verified authorName; pin/Urgent Admin only);
-//     update -> Admin or creating Teacher (author fields frozen; pin/Urgent Admin only); delete -> Admin only.
+//     create/delete -> Admin/Developer; update -> Admin/Developer (full) OR Accountant incrementing nextFormNumber (+1) / nextAdmNumber (+0/+1) only.
+//   admissions/{admissionId}: get/list -> school staff; create/update -> Admin/Developer or Accountant; delete -> Admin/Developer.
+//   attendance, examMarks, timetables: get/list -> school staff; create/update -> Admin/Developer or Teacher (keys frozen on update); delete -> Admin/Developer.
+//   exams: get/list -> school staff; create -> Admin/Developer or Teacher; update -> Admin/Developer or creating Teacher; delete -> Admin/Developer.
+//   feePayments: get/list/create -> Admin/Developer or Accountant (linked student must exist); update/delete -> Admin/Developer (append-only for Accountants).
+//   feeStructures: get/list -> Admin/Developer or Accountant; create/update/delete -> Admin/Developer.
+//   staff: get/list -> school staff; create/update/delete -> Admin/Developer.
+//   staffPrivate: get/list -> Admin/Developer or Accountant; create/update/delete -> Admin/Developer.
+//   notices: get/list -> school staff; create -> Admin/Developer or Teacher (verified authorName; pin/Urgent Admin/Developer only);
+//     update -> Admin/Developer or creating Teacher (author fields frozen; pin/Urgent Admin/Developer only); delete -> Admin/Developer.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -41,7 +42,7 @@ service cloud.firestore {
         && request.auth.token.email is string;
     }
 
-    function isAdmin() {
+    function isPrimaryAdmin() {
       return hasVerifiedEmail()
         && request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com';
     }
@@ -54,6 +55,10 @@ service cloud.firestore {
       return hasVerifiedEmail()
         && exists(roleDocPath())
         && get(roleDocPath()).data.get('role', '') == r;
+    }
+
+    function isAdmin() {
+      return isPrimaryAdmin() || hasRole('Developer');
     }
 
     function isTeacherOrAdmin() {
@@ -101,7 +106,7 @@ service cloud.firestore {
     }
 
     function matchesCallerDisplayName(name) {
-      return isAdmin()
+      return isPrimaryAdmin()
         || name == request.auth.token.email
         || (('name' in request.auth.token) && request.auth.token.name is string && name == request.auth.token.name);
     }
@@ -287,7 +292,7 @@ service cloud.firestore {
         && data.email.lower() == emailId
         && data.email.matches('^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$')
         && isNonEmptyStrMax(data.displayName, 100)
-        && data.role in ['Teacher', 'Accountant']
+        && data.role in ['Teacher', 'Accountant', 'Developer']
         && isStrMax(data.assignedClass, 30)
         && isNonEmptyStrMax(data.createdBy, 128)
         && isValidIsoDateTime(data.createdAt)
@@ -309,15 +314,50 @@ service cloud.firestore {
         && isValidIsoDateTime(data.updatedAt);
     }
 
+    function isValidCustomFeeItem(item) {
+      return item is map
+        && item.keys().hasAll(['name', 'amount', 'frequency'])
+        && item.keys().hasOnly(['name', 'amount', 'frequency'])
+        && isNonEmptyStrMax(item.name, 80)
+        && item.amount is int && item.amount >= 0 && item.amount <= 500000
+        && item.frequency in ['One-time', 'Monthly', 'Annual'];
+    }
+
+    function isValidCustomFeeItems(items) {
+      return items is list
+        && items.size() <= 20
+        && (items.size() <= 0 || isValidCustomFeeItem(items[0]))
+        && (items.size() <= 1 || isValidCustomFeeItem(items[1]))
+        && (items.size() <= 2 || isValidCustomFeeItem(items[2]))
+        && (items.size() <= 3 || isValidCustomFeeItem(items[3]))
+        && (items.size() <= 4 || isValidCustomFeeItem(items[4]))
+        && (items.size() <= 5 || isValidCustomFeeItem(items[5]))
+        && (items.size() <= 6 || isValidCustomFeeItem(items[6]))
+        && (items.size() <= 7 || isValidCustomFeeItem(items[7]))
+        && (items.size() <= 8 || isValidCustomFeeItem(items[8]))
+        && (items.size() <= 9 || isValidCustomFeeItem(items[9]))
+        && (items.size() <= 10 || isValidCustomFeeItem(items[10]))
+        && (items.size() <= 11 || isValidCustomFeeItem(items[11]))
+        && (items.size() <= 12 || isValidCustomFeeItem(items[12]))
+        && (items.size() <= 13 || isValidCustomFeeItem(items[13]))
+        && (items.size() <= 14 || isValidCustomFeeItem(items[14]))
+        && (items.size() <= 15 || isValidCustomFeeItem(items[15]))
+        && (items.size() <= 16 || isValidCustomFeeItem(items[16]))
+        && (items.size() <= 17 || isValidCustomFeeItem(items[17]))
+        && (items.size() <= 18 || isValidCustomFeeItem(items[18]))
+        && (items.size() <= 19 || isValidCustomFeeItem(items[19]));
+    }
+
     function isValidFeeStructure(data) {
       return data.keys().hasAll(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'customItems', 'updatedBy', 'updatedAt'])
         && isValidClassName(data.className)
         && data.admissionFee is int && data.admissionFee >= 0 && data.admissionFee <= 500000
         && data.monthlyTuition is int && data.monthlyTuition >= 0 && data.monthlyTuition <= 100000
         && data.examFee is int && data.examFee >= 0 && data.examFee <= 100000
         && data.annualCharges is int && data.annualCharges >= 0 && data.annualCharges <= 500000
         && data.transportFee is int && data.transportFee >= 0 && data.transportFee <= 100000
+        && isValidCustomFeeItems(data.get('customItems', []))
         && isNonEmptyStrMax(data.updatedBy, 128)
         && isValidIsoDateTime(data.updatedAt);
     }
@@ -457,14 +497,14 @@ service cloud.firestore {
     match /staffRoles/{email} {
       allow get: if isAdmin() || (hasVerifiedEmail() && request.auth.token.email.lower() == email);
       allow list: if isAdmin();
-      allow create: if isAdmin()
+      allow create: if isPrimaryAdmin()
         && email == email.lower()
         && request.resource.data.createdBy == request.auth.uid
         && isValidStaffRole(request.resource.data, email);
-      allow update: if isAdmin()
+      allow update: if isPrimaryAdmin()
         && areImmutableFieldsUnchanged(['email', 'createdBy', 'createdAt'])
         && isValidStaffRole(request.resource.data, email);
-      allow delete: if isAdmin();
+      allow delete: if isPrimaryAdmin();
     }
 
     match /schoolSettings/{settingsId} {
@@ -536,7 +576,7 @@ service cloud.firestore {
         && isValidFeePayment(request.resource.data)
         && exists(/databases/$(database)/documents/admissions/$(request.resource.data.studentId));
       allow update: if isAdmin()
-        && areImmutableFieldsUnchanged(['recordedBy', 'studentId', 'createdAt'])
+        && areImmutableFieldsUnchanged(['recordedBy', 'recordedByName', 'studentId', 'createdAt'])
         && isValidFeePayment(request.resource.data);
       allow delete: if isAdmin();
     }

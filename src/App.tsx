@@ -40,7 +40,7 @@ import {
   subscribeTimetables,
   updateFeePayment,
 } from './lib/smsService';
-import { createBlankAdmission, DEFAULT_SETTINGS } from './lib/constants';
+import { createBlankAdmission, DEFAULT_SETTINGS, isAdminRole } from './lib/constants';
 import {
   AdmissionRecord,
   AppView,
@@ -63,12 +63,14 @@ import { DashboardView } from './components/DashboardView';
 import { AdmissionFormView } from './components/AdmissionFormView';
 import { RegisterView } from './components/RegisterView';
 import { DatabaseView } from './components/DatabaseView';
+import { IdCardsView } from './components/IdCardsView';
 import { AttendanceView } from './components/AttendanceView';
 import { FeesView } from './components/FeesView';
 import { ExamsView } from './components/ExamsView';
 import { StaffView } from './components/StaffView';
 import { TimetableView } from './components/TimetableView';
 import { NoticesView } from './components/NoticesView';
+import { ReportsView } from './components/ReportsView';
 import { SettingsRolesView } from './components/SettingsRolesView';
 import { StudentProfileModal } from './components/StudentProfileModal';
 import { StudentAccountModal } from './components/StudentAccountModal';
@@ -105,6 +107,7 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<AdmissionRecord | null>(null);
   const [accountStudent, setAccountStudent] = useState<AdmissionRecord | null>(null);
+  const [idCardStudentId, setIdCardStudentId] = useState<string | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [showExternalSignInLink, setShowExternalSignInLink] = useState<boolean>(() => {
     try {
@@ -204,12 +207,12 @@ export default function App() {
       unsubs.push(subscribeTimetables(setTimetables, handleErr('timetables')));
       unsubs.push(subscribeNotices(setNotices, handleErr('notices')));
 
-      if (resolvedRole === 'Admin' || resolvedRole === 'Accountant') {
+      if (isAdminRole(resolvedRole) || resolvedRole === 'Accountant') {
         unsubs.push(subscribeFeePayments(setFeePayments, handleErr('fee payments')));
         unsubs.push(subscribeFeeStructures(setFeeStructures, handleErr('fee structures')));
         unsubs.push(subscribeStaffPrivate(setStaffPrivate, handleErr('staff payroll')));
       }
-      if (resolvedRole === 'Admin') {
+      if (isAdminRole(resolvedRole)) {
         unsubs.push(subscribeStaffRoles(setStaffRoles, handleErr('staff roles')));
       }
     });
@@ -405,6 +408,10 @@ export default function App() {
           onView={(r) => setSelectedStudent(r)}
           onEdit={handleEditRecord}
           onOpenAccount={(r) => setAccountStudent(r)}
+          onOpenIdCard={(r) => {
+            setIdCardStudentId(r.id || null);
+            setActiveView('idcards');
+          }}
           onPrintForm={handlePrintForm}
           onDelete={(id) => wrapAction(() => deleteAdmission(id), 'Admission record deleted.')}
           onSeedSamples={() =>
@@ -431,6 +438,18 @@ export default function App() {
               showToast('success', `Loaded ${count} sample student records.`);
             })
           }
+        />
+      )}
+
+      {activeView === 'idcards' && (
+        <IdCardsView
+          records={admissions}
+          loading={admissionsLoading}
+          isSignedIn={Boolean(user)}
+          activeSession={settings.activeSession}
+          initialStudentId={idCardStudentId}
+          onClearInitialStudent={() => setIdCardStudentId(null)}
+          onSignIn={handleSignIn}
         />
       )}
 
@@ -529,6 +548,22 @@ export default function App() {
         />
       )}
 
+      {activeView === 'reports' && (
+        <ReportsView
+          isSignedIn={Boolean(user)}
+          role={role}
+          activeSession={settings.activeSession}
+          students={admissions}
+          payments={feePayments}
+          structures={feeStructures}
+          attendance={attendance}
+          exams={exams}
+          examMarks={examMarks}
+          onSignIn={handleSignIn}
+          onOpenAccount={(r) => setAccountStudent(r)}
+        />
+      )}
+
       {activeView === 'settings' && (
         <SettingsRolesView
           isSignedIn={Boolean(user)}
@@ -554,6 +589,11 @@ export default function App() {
           onOpenAccount={(r) => {
             setSelectedStudent(null);
             setAccountStudent(r);
+          }}
+          onOpenIdCard={(r) => {
+            setSelectedStudent(null);
+            setIdCardStudentId(r.id || null);
+            setActiveView('idcards');
           }}
           onPrint={handlePrintForm}
           onDelete={(id) => wrapAction(() => deleteAdmission(id), 'Admission record deleted.')}

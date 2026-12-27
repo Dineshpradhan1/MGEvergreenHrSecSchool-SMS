@@ -15,7 +15,7 @@ import {
   SectionName,
   UserRole,
 } from '../types/admission';
-import { ALL_CLASSES, SCHOOL_INFO, SECTIONS } from '../lib/constants';
+import { ALL_CLASSES, isAdminRole, SCHOOL_INFO, SECTIONS } from '../lib/constants';
 import { exportAttendanceCsv, formatDateDisplay } from '../lib/utils';
 
 interface AttendanceViewProps {
@@ -56,7 +56,7 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const canEdit = role === 'Admin' || role === 'Teacher';
+  const canEdit = isAdminRole(role) || role === 'Teacher';
 
   const classStudents = useMemo(() => {
     return students

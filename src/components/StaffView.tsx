@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { StaffDepartment, StaffMember, UserRole } from '../types/admission';
-import { ALL_CLASSES, STAFF_DEPARTMENTS } from '../lib/constants';
+import { ALL_CLASSES, isAdminRole, STAFF_DEPARTMENTS } from '../lib/constants';
 import { formatCurrency } from '../lib/utils';
 
 type PrivateMap = Record<string, { phone: string; email: string; monthlySalary: number }>;
@@ -65,8 +65,8 @@ export const StaffView: React.FC<StaffViewProps> = ({
   const [editing, setEditing] = useState<StaffDraft | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const isAdmin = role === 'Admin';
-  const canViewPrivate = role === 'Admin' || role === 'Accountant';
+  const isAdmin = isAdminRole(role);
+  const canViewPrivate = isAdminRole(role) || role === 'Accountant';
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

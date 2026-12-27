@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   FileCheck,
+  IdCard,
   Printer,
   Save,
   Trash2,
@@ -27,6 +28,7 @@ interface StudentProfileModalProps {
   onClose: () => void;
   onEdit: (record: AdmissionRecord) => void;
   onOpenAccount: (record: AdmissionRecord) => void;
+  onOpenIdCard: (record: AdmissionRecord) => void;
   onPrint: (record: AdmissionRecord) => void;
   onDelete: (id: string) => Promise<void>;
   onSaveOfficeUse: (id: string, officeUse: OfficeUseData, admNo?: string) => Promise<void>;
@@ -38,6 +40,7 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
   onClose,
   onEdit,
   onOpenAccount,
+  onOpenIdCard,
   onPrint,
   onDelete,
   onSaveOfficeUse,
@@ -453,6 +456,14 @@ export const StudentProfileModal: React.FC<StudentProfileModalProps> = ({
             {deleting ? 'Deleting...' : 'Delete Record'}
           </button>
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenIdCard(record)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-gold-500/70 bg-gold-50 px-3 py-1.5 text-xs font-bold text-evergreen-950 hover:bg-gold-100"
+            >
+              <IdCard className="h-3.5 w-3.5" />
+              ID Card
+            </button>
             <button
               type="button"
               onClick={() => onOpenAccount(record)}

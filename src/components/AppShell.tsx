@@ -9,6 +9,8 @@ import {
   ClipboardList,
   Database,
   ExternalLink,
+  FileBarChart2,
+  IdCard,
   IndianRupee,
   LayoutDashboard,
   LogIn,
@@ -81,6 +83,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         { id: 'form', label: 'Admission Form', icon: <ClipboardList className="h-4 w-4" /> },
         { id: 'register', label: 'Student Register', icon: <BookOpen className="h-4 w-4" />, badge: user && counts.students > 0 ? counts.students : undefined },
         { id: 'database', label: 'Student Database', icon: <Database className="h-4 w-4" /> },
+        { id: 'idcards', label: 'ID Cards', icon: <IdCard className="h-4 w-4" /> },
       ],
     },
     {
@@ -94,7 +97,8 @@ export const AppShell: React.FC<AppShellProps> = ({
     {
       title: 'Administration',
       items: [
-        { id: 'fees', label: 'Fees & Receipts', icon: <IndianRupee className="h-4 w-4" />, roles: ['Admin', 'Accountant', ''] },
+        { id: 'fees', label: 'Fees & Receipts', icon: <IndianRupee className="h-4 w-4" />, roles: ['Admin', 'Developer', 'Accountant', ''] },
+        { id: 'reports', label: 'Reports', icon: <FileBarChart2 className="h-4 w-4" /> },
         { id: 'staff', label: 'Teachers & Staff', icon: <Users className="h-4 w-4" /> },
         { id: 'settings', label: 'Settings & Roles', icon: <Settings className="h-4 w-4" /> },
       ],
@@ -111,13 +115,15 @@ export const AppShell: React.FC<AppShellProps> = ({
   const roleBadgeLabel =
     role === 'Admin'
       ? 'Admin / Principal'
-      : role === 'Teacher'
-        ? 'Teacher'
-        : role === 'Accountant'
-          ? 'Accountant'
-          : user
-            ? 'Pending Role'
-            : '';
+      : role === 'Developer'
+        ? 'Developer (2nd Admin)'
+        : role === 'Teacher'
+          ? 'Teacher'
+          : role === 'Accountant'
+            ? 'Accountant'
+            : user
+              ? 'Pending Role'
+              : '';
 
   const sidebarContent = (
     <div className="flex h-full flex-col bg-evergreen-900 text-white">

@@ -37,7 +37,7 @@ export async function resolveUserRole(email?: string | null, emailVerified?: boo
     const snap = await getDoc(doc(db, 'staffRoles', normalized));
     if (snap.exists()) {
       const role = snap.data().role;
-      if (role === 'Teacher' || role === 'Accountant') return role;
+      if (role === 'Teacher' || role === 'Accountant' || role === 'Developer') return role;
     }
     return '';
   } catch {
@@ -164,6 +164,17 @@ export async function saveFeeStructure(structure: Omit<FeeStructure, 'id' | 'upd
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required.');
   const id = classToKey(structure.className);
+  const customItems = (structure.customItems || [])
+    .map((item) => ({
+      name: String(item.name || '').trim().slice(0, 80),
+      amount: Math.max(0, Math.min(500000, Math.round(Number(item.amount) || 0))),
+      frequency:
+        item.frequency === 'Monthly' || item.frequency === 'Annual' || item.frequency === 'One-time'
+          ? item.frequency
+          : ('One-time' as const),
+    }))
+    .filter((item) => item.name.length > 0)
+    .slice(0, 20);
   try {
     await setDoc(doc(db, 'feeStructures', id), {
       className: structure.className,
@@ -172,6 +183,7 @@ export async function saveFeeStructure(structure: Omit<FeeStructure, 'id' | 'upd
       examFee: Math.max(0, Math.round(Number(structure.examFee) || 0)),
       annualCharges: Math.max(0, Math.round(Number(structure.annualCharges) || 0)),
       transportFee: Math.max(0, Math.round(Number(structure.transportFee) || 0)),
+      customItems,
       updatedBy: user.uid,
       updatedAt: new Date().toISOString(),
     });
@@ -182,10 +194,11 @@ export async function saveFeeStructure(structure: Omit<FeeStructure, 'id' | 'upd
 
 export function getEffectiveFeeStructure(className: SchoolClass, list: FeeStructure[]): FeeStructure {
   const found = list.find((s) => s.className === className);
-  if (found) return found;
+  if (found) return { ...found, customItems: Array.isArray(found.customItems) ? found.customItems : [] };
   return {
     className,
     ...getDefaultFeeForClass(className),
+    customItems: [],
     updatedBy: '',
     updatedAt: '',
   };
@@ -214,12 +227,14 @@ export async function recordFeePayment(
   const user = auth.currentUser;
   if (!user) throw new Error('Sign in required.');
   const now = new Date().toISOString();
+  const gross = Math.max(0, Math.round(Number(payment.amount) || 0));
+  const disc = Math.min(gross, Math.max(0, Math.round(Number(payment.discount) || 0)));
   try {
     const ref = await addDoc(collection(db, 'feePayments'), {
       ...payment,
       bookReceiptNo: (payment.bookReceiptNo || '').trim(),
-      amount: Math.max(0, Math.round(Number(payment.amount) || 0)),
-      discount: Math.max(0, Math.round(Number(payment.discount) || 0)),
+      amount: gross,
+      discount: disc,
       remarks: payment.remarks.trim(),
       recordedBy: user.uid,
       recordedByName: user.displayName || user.email || 'Accounts',
@@ -273,7 +288,6 @@ export async function updateFeePayment(
       paymentMode: updates.paymentMode,
       paymentDate: updates.paymentDate,
       remarks: updates.remarks.trim(),
-      recordedByName: updates.recordedByName.trim(),
       updatedAt: new Date().toISOString(),
     });
   } catch (err) {

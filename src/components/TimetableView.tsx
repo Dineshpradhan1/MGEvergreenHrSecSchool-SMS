@@ -12,6 +12,7 @@ import {
   ALL_CLASSES,
   DAYS_OF_WEEK,
   DEFAULT_PERIODS,
+  isAdminRole,
   SCHOOL_INFO,
   SECTIONS,
 } from '../lib/constants';
@@ -54,7 +55,7 @@ export const TimetableView: React.FC<TimetableViewProps> = ({
   );
   const [saving, setSaving] = useState(false);
 
-  const canEdit = role === 'Admin' || role === 'Teacher';
+  const canEdit = isAdminRole(role) || role === 'Teacher';
   const existing = timetables.find(
     (t) => t.className === selectedClass && t.section === selectedSection
   );

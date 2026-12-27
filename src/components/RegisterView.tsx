@@ -5,6 +5,7 @@ import {
   Download,
   Edit3,
   Eye,
+  IdCard,
   LogIn,
   PlusCircle,
   Printer,
@@ -31,6 +32,7 @@ interface RegisterViewProps {
   onView: (record: AdmissionRecord) => void;
   onEdit: (record: AdmissionRecord) => void;
   onOpenAccount: (record: AdmissionRecord) => void;
+  onOpenIdCard: (record: AdmissionRecord) => void;
   onPrintForm: (record: AdmissionRecord) => void;
   onDelete: (id: string) => Promise<void>;
   onSeedSamples: () => Promise<void>;
@@ -45,6 +47,7 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
   onView,
   onEdit,
   onOpenAccount,
+  onOpenIdCard,
   onPrintForm,
   onDelete,
   onSeedSamples,
@@ -464,6 +467,15 @@ export const RegisterView: React.FC<RegisterViewProps> = ({
                           >
                             <Wallet className="h-3 w-3" />
                             <span>Account</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onOpenIdCard(r)}
+                            title="View & download Student ID Card"
+                            className="inline-flex items-center gap-1 rounded-md border border-gold-500/60 bg-gold-50 px-2 py-1 text-[11px] font-bold text-evergreen-950 transition hover:bg-gold-500"
+                          >
+                            <IdCard className="h-3 w-3" />
+                            <span>ID Card</span>
                           </button>
                           <button
                             type="button"

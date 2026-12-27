@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Bell, LogIn, Pin, Plus, Printer, Trash2, X } from 'lucide-react';
 import { NoticeCategory, NoticePriority, NoticeRecord, UserRole } from '../types/admission';
-import { NOTICE_CATEGORIES } from '../lib/constants';
+import { isAdminRole, NOTICE_CATEGORIES } from '../lib/constants';
 import { formatDateDisplay } from '../lib/utils';
 
 interface NoticesViewProps {
@@ -32,7 +32,8 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
   const [pinned, setPinned] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const canPost = role === 'Admin' || role === 'Teacher';
+  const isAdmin = isAdminRole(role);
+  const canPost = isAdmin || role === 'Teacher';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,8 +149,8 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
             >
               <option value="Normal">Normal Priority</option>
               <option value="Important">Important</option>
-              <option value="Urgent" disabled={role !== 'Admin'}>
-                Urgent {role !== 'Admin' ? '(Admin only)' : ''}
+              <option value="Urgent" disabled={!isAdmin}>
+                Urgent {!isAdmin ? '(Admin only)' : ''}
               </option>
             </select>
             <input
@@ -164,12 +165,12 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
             <label className="flex cursor-pointer items-center gap-2 text-xs font-semibold text-stone-700">
               <input
                 type="checkbox"
-                disabled={role !== 'Admin'}
+                disabled={!isAdmin}
                 checked={pinned}
                 onChange={(e) => setPinned(e.target.checked)}
                 className="h-4 w-4 accent-evergreen-800 disabled:opacity-50"
               />
-              Pin notice to top of board {role !== 'Admin' && '(Admin only)'}
+              Pin notice to top of board {!isAdmin && '(Admin only)'}
             </label>
             <button
               type="submit"
@@ -217,7 +218,7 @@ export const NoticesView: React.FC<NoticesViewProps> = ({
                     {n.authorName}
                   </div>
                 </div>
-                {role === 'Admin' && n.id && (
+                {isAdmin && n.id && (
                   <button
                     type="button"
                     onClick={() => {

@@ -670,6 +670,7 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                     ...form,
                     classToBeAdmitted: nextClass,
                     lastClass: prevIdx >= 0 ? ALL_CLASSES[prevIdx] : '',
+                    optionalSubject: isHigherSecondary(nextClass) ? form.optionalSubject : '',
                   });
                 }}
                 className="form-line-input font-bold text-evergreen-900"
@@ -729,37 +730,39 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
             </div>
           </div>
 
-          {/* Optional Subject Preference */}
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-1 text-xs font-bold text-stone-800 sm:text-[13px]">
-            <span>Optional Subject Preference (Tick one):</span>
-            {(['Mathematics', 'Human Ecology & Family Science'] as OptionalSubject[]).map((subj) => {
-              const checked = form.optionalSubject === subj;
-              return (
-                <label
-                  key={subj}
-                  className="flex cursor-pointer items-center gap-1.5 font-semibold text-stone-900"
-                >
-                  <input
-                    type="radio"
-                    name="optionalSubject"
-                    checked={checked}
-                    onChange={() => updateField('optionalSubject', subj)}
-                    className="sr-only"
-                  />
-                  <span
-                    className={`flex h-4 w-4 items-center justify-center rounded-full border-2 text-[10px] ${
-                      checked
-                        ? 'border-evergreen-800 bg-evergreen-800 text-white'
-                        : 'border-stone-500 bg-white'
-                    }`}
+          {/* Optional Subject Preference (Class XI & XII only) */}
+          {isHigherSecondary(form.classToBeAdmitted) && (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 py-1 text-xs font-bold text-stone-800 sm:text-[13px]">
+              <span>Optional Subject Preference (Tick one):</span>
+              {(['Mathematics', 'Human Ecology & Family Science'] as OptionalSubject[]).map((subj) => {
+                const checked = form.optionalSubject === subj;
+                return (
+                  <label
+                    key={subj}
+                    className="flex cursor-pointer items-center gap-1.5 font-semibold text-stone-900"
                   >
-                    {checked && <Check className="h-3 w-3 stroke-[3]" />}
-                  </span>
-                  {subj}
-                </label>
-              );
-            })}
-          </div>
+                    <input
+                      type="radio"
+                      name="optionalSubject"
+                      checked={checked}
+                      onChange={() => updateField('optionalSubject', subj)}
+                      className="sr-only"
+                    />
+                    <span
+                      className={`flex h-4 w-4 items-center justify-center rounded-full border-2 text-[10px] ${
+                        checked
+                          ? 'border-evergreen-800 bg-evergreen-800 text-white'
+                          : 'border-stone-500 bg-white'
+                      }`}
+                    >
+                      {checked && <Check className="h-3 w-3 stroke-[3]" />}
+                    </span>
+                    {subj}
+                  </label>
+                );
+              })}
+            </div>
+          )}
 
           {/* Hobbies */}
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

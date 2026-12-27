@@ -9,9 +9,18 @@ import {
   SchoolSettings,
   SectionName,
   StaffDepartment,
+  UserRole,
 } from '../types/admission';
 
 export const ADMIN_EMAIL = 'dineshpradhan9844@gmail.com';
+
+export function isAdminRole(role: UserRole): boolean {
+  return role === 'Admin' || role === 'Developer';
+}
+
+export function isPrimaryAdminRole(role: UserRole): boolean {
+  return role === 'Admin';
+}
 
 export const SCHOOL_INFO = {
   name: 'M.G. EVERGREEN HR. SECONDARY SCHOOL',

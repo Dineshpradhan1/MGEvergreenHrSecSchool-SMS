@@ -3,6 +3,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   setDoc,
   Unsubscribe,
@@ -202,9 +203,9 @@ export async function saveSettings(settings: SchoolSettings): Promise<void> {
   const user = auth.currentUser;
   if (!user) throw new Error('Please sign in with Google to update school settings.');
   const path = `${SETTINGS_COLLECTION}/main`;
+  const ref = doc(db, SETTINGS_COLLECTION, 'main');
   try {
-    const clean: SchoolSettings = {
-      ownerId: user.uid,
+    const fields = {
       activeSession: settings.activeSession.trim() || DEFAULT_SETTINGS.activeSession,
       formPrefix: settings.formPrefix.trim() || DEFAULT_SETTINGS.formPrefix,
       nextFormNumber: Math.max(1, Math.round(Number(settings.nextFormNumber) || 1)),
@@ -217,7 +218,15 @@ export async function saveSettings(settings: SchoolSettings): Promise<void> {
       defaultPrincipal: settings.defaultPrincipal.trim(),
       updatedAt: new Date().toISOString(),
     };
-    await setDoc(doc(db, SETTINGS_COLLECTION, 'main'), clean);
+    const existing = await getDoc(ref);
+    if (existing.exists()) {
+      await updateDoc(ref, fields);
+    } else {
+      await setDoc(ref, {
+        ownerId: user.uid,
+        ...fields,
+      });
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, path);
   }

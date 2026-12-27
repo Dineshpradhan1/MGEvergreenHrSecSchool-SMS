@@ -25,7 +25,7 @@ import {
   StaffMember,
   UserRole,
 } from '../types/admission';
-import { SCHOOL_INFO } from '../lib/constants';
+import { isAdminRole, SCHOOL_INFO } from '../lib/constants';
 import { formatCurrency, formatDateDisplay } from '../lib/utils';
 
 interface DashboardViewProps {
@@ -60,6 +60,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   notices,
 }) => {
   const [seeding, setSeeding] = React.useState(false);
+  const canViewAccounts = isAdminRole(role) || role === 'Accountant';
 
   const today = new Date().toISOString().slice(0, 10);
   const activeStudents = admissions.filter((a) => a.officeUse?.status === 'Granted');
@@ -111,7 +112,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       desc: 'Printable fee receipts',
       view: 'fees',
       icon: <IndianRupee className="h-5 w-5 text-evergreen-800" />,
-      show: role === 'Admin' || role === 'Accountant' || !isSignedIn,
+      show: canViewAccounts || !isSignedIn,
     },
     {
       label: 'Exams & Report Cards',
@@ -220,7 +221,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <div className="font-extrabold">Staff Role Assignment Pending</div>
             <p className="mt-0.5 text-xs text-amber-900">
               Your Google account (<strong>{userEmail}</strong>) is signed in, but has not yet been
-              assigned a staff role (Teacher or Accountant). Please ask the Principal / Admin to add
+              assigned a staff role (Teacher, Accountant, or Developer). Please ask the Principal / Admin to add
               your email under <strong>Settings &amp; Roles</strong>.
             </p>
           </div>
@@ -251,10 +252,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">
           <div className="text-[11px] font-bold uppercase text-stone-500">Fees Collected</div>
           <div className="mt-1 text-xl font-extrabold text-evergreen-900">
-            {role === 'Admin' || role === 'Accountant' ? formatCurrency(totalFeesCollected) : '—'}
+            {canViewAccounts ? formatCurrency(totalFeesCollected) : '—'}
           </div>
           <div className="text-[11px] text-stone-500">
-            {role === 'Admin' || role === 'Accountant' ? `${feePayments.length} receipts` : 'Accounts only'}
+            {canViewAccounts ? `${feePayments.length} receipts` : 'Accounts only'}
           </div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-white p-4 shadow-xs">

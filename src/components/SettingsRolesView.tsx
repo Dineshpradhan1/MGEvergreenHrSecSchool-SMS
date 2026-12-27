@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { CheckCircle2, LogIn, Plus, Save, Settings, ShieldCheck, Trash2 } from 'lucide-react';
 import { SchoolSettings, StaffRoleRecord, UserRole } from '../types/admission';
-import { ADMIN_EMAIL, ALL_CLASSES } from '../lib/constants';
+import { ADMIN_EMAIL, ALL_CLASSES, isAdminRole, isPrimaryAdminRole } from '../lib/constants';
 
 interface SettingsRolesViewProps {
   isSignedIn: boolean;
@@ -32,7 +32,7 @@ export const SettingsRolesView: React.FC<SettingsRolesViewProps> = ({
 
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
-  const [newRole, setNewRole] = useState<'Teacher' | 'Accountant'>('Teacher');
+  const [newRole, setNewRole] = useState<'Teacher' | 'Accountant' | 'Developer'>('Teacher');
   const [assignedClass, setAssignedClass] = useState('');
   const [addingRole, setAddingRole] = useState(false);
 
@@ -40,7 +40,8 @@ export const SettingsRolesView: React.FC<SettingsRolesViewProps> = ({
     setDraft(settings);
   }, [settings]);
 
-  const isAdmin = role === 'Admin';
+  const isAdmin = isAdminRole(role);
+  const isPrimaryAdmin = isPrimaryAdminRole(role);
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,8 +102,8 @@ export const SettingsRolesView: React.FC<SettingsRolesViewProps> = ({
       <div>
         <h1 className="text-xl font-extrabold text-evergreen-950">Settings &amp; Staff Access</h1>
         <p className="text-xs text-stone-600">
-          Configure academic session, numbering prefixes, signatories, and Teacher/Accountant
-          permissions.
+          Configure academic session, numbering prefixes, signatories, and staff permissions
+          (Developer Secondary Admin, Teacher, Accountant).
         </p>
       </div>
 
@@ -259,65 +260,86 @@ export const SettingsRolesView: React.FC<SettingsRolesViewProps> = ({
           <div className="mb-4 rounded-lg bg-evergreen-50 p-3 text-xs text-evergreen-950">
             <div className="font-bold">Primary Admin / Principal</div>
             <div className="font-mono text-[11px]">{ADMIN_EMAIL}</div>
-            <div className="mt-1 text-[11px] text-evergreen-800">
-              • <strong>Teacher:</strong> View students, mark attendance, manage exams/marks, timetables &amp; notices.
-              <br />• <strong>Accountant:</strong> Manage admissions, collect fees, issue receipts &amp; view staff.
+            <div className="mt-1.5 space-y-0.5 text-[11px] text-evergreen-800">
+              <div>
+                • <strong>Developer (Secondary Admin):</strong> Full system access across all modules,
+                settings, fee structures, reports &amp; record management (cannot assign/revoke roles).
+              </div>
+              <div>
+                • <strong>Teacher:</strong> View students, ID cards, student reports, mark attendance,
+                manage exams/marks, timetables &amp; notices.
+              </div>
+              <div>
+                • <strong>Accountant:</strong> Manage admissions, collect fees, issue receipts,
+                view reports &amp; staff directory.
+              </div>
             </div>
           </div>
 
+          {isPrimaryAdmin && (
+            <form onSubmit={handleAddRole} className="mb-4 space-y-2.5 text-xs">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Staff Google Email (e.g. developer@gmail.com)"
+                className="w-full rounded-lg border border-stone-300 px-3 py-1.5"
+              />
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  placeholder="Full Name"
+                  className="rounded-lg border border-stone-300 px-3 py-1.5"
+                />
+                <select
+                  value={newRole}
+                  onChange={(e) =>
+                    setNewRole(e.target.value as 'Teacher' | 'Accountant' | 'Developer')
+                  }
+                  className="rounded-lg border border-stone-300 px-2.5 py-1.5 font-bold"
+                >
+                  <option value="Teacher">Teacher</option>
+                  <option value="Accountant">Accountant</option>
+                  <option value="Developer">Developer (Secondary Admin)</option>
+                </select>
+              </div>
+              <div className="flex gap-2">
+                <select
+                  value={assignedClass}
+                  onChange={(e) => setAssignedClass(e.target.value)}
+                  className="flex-1 rounded-lg border border-stone-300 px-2.5 py-1.5"
+                >
+                  <option value="">Assigned Class (optional)</option>
+                  {ALL_CLASSES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <button
+                  type="submit"
+                  disabled={addingRole}
+                  className="inline-flex items-center gap-1 rounded-lg bg-evergreen-800 px-4 py-1.5 font-bold text-white hover:bg-evergreen-900"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Assign
+                </button>
+              </div>
+            </form>
+          )}
+
           {isAdmin ? (
             <>
-              <form onSubmit={handleAddRole} className="mb-4 space-y-2.5 text-xs">
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Staff Google Email (e.g. teacher@gmail.com)"
-                  className="w-full rounded-lg border border-stone-300 px-3 py-1.5"
-                />
-                <div className="grid grid-cols-2 gap-2.5">
-                  <input
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => setDisplayName(e.target.value)}
-                    placeholder="Full Name"
-                    className="rounded-lg border border-stone-300 px-3 py-1.5"
-                  />
-                  <select
-                    value={newRole}
-                    onChange={(e) => setNewRole(e.target.value as 'Teacher' | 'Accountant')}
-                    className="rounded-lg border border-stone-300 px-2.5 py-1.5 font-bold"
-                  >
-                    <option value="Teacher">Teacher</option>
-                    <option value="Accountant">Accountant</option>
-                  </select>
-                </div>
-                <div className="flex gap-2">
-                  <select
-                    value={assignedClass}
-                    onChange={(e) => setAssignedClass(e.target.value)}
-                    className="flex-1 rounded-lg border border-stone-300 px-2.5 py-1.5"
-                  >
-                    <option value="">Assigned Class (optional)</option>
-                    {ALL_CLASSES.map((c) => (
-                      <option key={c} value={c}>{c}</option>
-                    ))}
-                  </select>
-                  <button
-                    type="submit"
-                    disabled={addingRole}
-                    className="inline-flex items-center gap-1 rounded-lg bg-evergreen-800 px-4 py-1.5 font-bold text-white hover:bg-evergreen-900"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Assign
-                  </button>
-                </div>
-              </form>
-
+              {!isPrimaryAdmin && (
+                <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
+                  Signed in as <strong>Developer (Secondary Admin)</strong>. You can view assigned
+                  roles here, while only the Primary Admin can add or revoke roles.
+                </p>
+              )}
               <div className="divide-y divide-stone-100">
                 {staffRoles.length === 0 ? (
                   <p className="py-4 text-center text-xs text-stone-400">
-                    No additional teachers or accountants added yet.
+                    No additional developers, teachers, or accountants added yet.
                   </p>
                 ) : (
                   staffRoles.map((sr) => (
@@ -329,20 +351,28 @@ export const SettingsRolesView: React.FC<SettingsRolesViewProps> = ({
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded-full bg-gold-100 px-2 py-0.5 text-[10px] font-bold text-evergreen-950">
-                          {sr.role}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm(`Revoke access for ${sr.email}?`)) {
-                              onDeleteStaffRole(sr.email);
-                            }
-                          }}
-                          className="rounded p-1 text-stone-400 hover:bg-red-100 hover:text-red-700"
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            sr.role === 'Developer'
+                              ? 'bg-evergreen-900 text-gold-200'
+                              : 'bg-gold-100 text-evergreen-950'
+                          }`}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                          {sr.role === 'Developer' ? 'Developer (2nd Admin)' : sr.role}
+                        </span>
+                        {isPrimaryAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (window.confirm(`Revoke access for ${sr.email}?`)) {
+                                onDeleteStaffRole(sr.email);
+                              }
+                            }}
+                            className="rounded p-1 text-stone-400 hover:bg-red-100 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
                       </div>
                     </div>
                   ))

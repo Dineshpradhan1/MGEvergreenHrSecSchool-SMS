@@ -24,7 +24,7 @@ import {
   SchoolSettings,
   UserRole,
 } from '../types/admission';
-import { FEE_CATEGORIES, MONTHS_LIST, SCHOOL_INFO } from '../lib/constants';
+import { FEE_CATEGORIES, isAdminRole, MONTHS_LIST, SCHOOL_INFO } from '../lib/constants';
 import { exportFeesCsv, formatCurrency, formatDateDisplay } from '../lib/utils';
 import { getEffectiveFeeStructure } from '../lib/smsService';
 
@@ -109,8 +109,8 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [remarks, setRemarks] = useState('');
 
-  const canCreate = role === 'Admin' || role === 'Accountant';
-  const canEditDelete = role === 'Admin';
+  const canCreate = isAdminRole(role) || role === 'Accountant';
+  const canEditDelete = isAdminRole(role);
 
   useEffect(() => {
     if (editingPayment) return;
@@ -163,11 +163,16 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
       (sum, p) => sum + Math.max(0, (p.amount || 0) - (p.discount || 0)),
       0
     );
+    const customAnnual = (feeStructure.customItems || []).reduce(
+      (sum, item) => sum + (item.frequency === 'Monthly' ? item.amount * 12 : item.amount),
+      0
+    );
     const annualExpected =
       feeStructure.admissionFee +
       feeStructure.annualCharges +
       feeStructure.examFee +
-      feeStructure.monthlyTuition * 12;
+      feeStructure.monthlyTuition * 12 +
+      customAnnual;
     const balance = Math.max(0, annualExpected - grossPaid);
 
     // Map each month (Jan–Dec) to its tuition payment record so we can show Book Receipt No. on every card
@@ -449,6 +454,19 @@ export const StudentAccountModal: React.FC<StudentAccountModalProps> = ({
                       <dt className="text-stone-500">Transport (Optional)</dt>
                       <dd className="font-bold">{formatCurrency(feeStructure.transportFee)}/mo</dd>
                     </div>
+                    {(feeStructure.customItems || []).length > 0 && (
+                      <div className="mt-1.5 space-y-1 border-t border-stone-100 pt-1.5">
+                        {(feeStructure.customItems || []).map((item, idx) => (
+                          <div key={`${item.name}-${idx}`} className="flex justify-between">
+                            <dt className="text-stone-500">{item.name}</dt>
+                            <dd className="font-bold">
+                              {formatCurrency(item.amount)}
+                              {item.frequency === 'Monthly' ? '/mo' : ''}
+                            </dd>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </dl>
                 </div>
               </div>

@@ -74,7 +74,7 @@
     },
     "StaffRole": {
       "title": "Staff Role Assignment",
-      "description": "Maps verified Google email addresses to school roles (Teacher or Accountant).",
+      "description": "Maps verified Google email addresses to school roles (Teacher, Accountant, or Developer secondary Admin).",
       "type": "object",
       "properties": {
         "email": { "type": "string", "maxLength": 254 },
@@ -116,6 +116,19 @@
         "examFee": { "type": "number" },
         "annualCharges": { "type": "number" },
         "transportFee": { "type": "number" },
+        "customItems": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": { "type": "string", "maxLength": 80 },
+              "amount": { "type": "number" },
+              "frequency": { "type": "string", "enum": ["One-time", "Monthly", "Annual"] }
+            },
+            "required": ["name", "amount", "frequency"]
+          }
+        },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "maxLength": 40 }
       },
@@ -259,7 +272,7 @@
   "firestore": {
     "/admissions/{admissionId}": { "schema": "Admission", "description": "Student admission forms, register records, and full student profiles (Nursery-Class XII)." },
     "/schoolSettings/{settingsId}": { "schema": "SchoolSettings", "description": "School session, numbering sequences, and signatory settings." },
-    "/staffRoles/{email}": { "schema": "StaffRole", "description": "RBAC role assignments (Teacher, Accountant) keyed by lowercase Google email." },
+    "/staffRoles/{email}": { "schema": "StaffRole", "description": "RBAC role assignments (Teacher, Accountant, Developer) keyed by lowercase Google email." },
     "/attendance/{attendanceId}": { "schema": "AttendanceRecord", "description": "Daily class/section attendance sheets." },
     "/feeStructures/{classKey}": { "schema": "FeeStructure", "description": "Per-class standard fee structures." },
     "/feePayments/{paymentId}": { "schema": "FeePayment", "description": "Recorded fee payments and printable receipts." },
