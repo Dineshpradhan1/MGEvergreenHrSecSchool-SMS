@@ -215,6 +215,30 @@ export async function saveAdmission(
       await updateDoc(doc(db, ADMISSIONS_COLLECTION, recordId), mutableFields);
       return recordId;
     } catch (err) {
+      const issues: string[] = [];
+      if (!user.emailVerified) issues.push('email not verified');
+      if (mutableFields.photoDataUrl && mutableFields.photoDataUrl.length > 260000) {
+        issues.push(`photo too large (${mutableFields.photoDataUrl.length} chars)`);
+      } else if (
+        mutableFields.photoDataUrl &&
+        !/^data:image\/(jpeg|jpg|png|webp);base64,/.test(mutableFields.photoDataUrl)
+      ) {
+        issues.push(`invalid photo prefix (${mutableFields.photoDataUrl.slice(0, 30)})`);
+      }
+      if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$/.test(mutableFields.updatedAt)) {
+        issues.push(`invalid updatedAt (${mutableFields.updatedAt})`);
+      }
+      if (!mutableFields.studentName) issues.push('empty studentName');
+      if (!mutableFields.fatherName) issues.push('empty fatherName');
+      if (!mutableFields.motherName) issues.push('empty motherName');
+      if (!mutableFields.formNo) issues.push('empty formNo');
+      if (mutableFields.age !== null && (!Number.isInteger(mutableFields.age) || mutableFields.age < 0 || mutableFields.age > 120)) {
+        issues.push(`invalid age (${String(mutableFields.age)})`);
+      }
+      const msg = err instanceof Error ? err.message : String(err);
+      if (issues.length > 0) {
+        throw new Error(`${msg} — ${issues.join(', ')}`);
+      }
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
   } else {
