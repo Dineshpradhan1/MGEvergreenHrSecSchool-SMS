@@ -118,7 +118,7 @@
         "transportFee": { "type": "number" },
         "customItems": {
           "type": "array",
-          "maxItems": 20,
+          "maxItems": 15,
           "items": {
             "type": "object",
             "properties": {

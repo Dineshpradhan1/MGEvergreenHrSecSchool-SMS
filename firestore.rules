@@ -5,7 +5,7 @@ rules_version = '2';
 //   schoolSettings/{settingsId}: Shared school session, form/admission/receipt numbering, & signatory defaults (doc ID: 'main').
 //   staffRoles/{email}: RBAC role assignments (Teacher | Accountant | Developer) keyed by lowercase verified email.
 //   attendance/{attendanceId}: Daily class/section attendance sheets (records map <= 150 entries).
-//   feeStructures/{classKey}: Standard per-class fee schedules with optional customItems list (<= 20).
+//   feeStructures/{classKey}: Standard per-class fee schedules with optional customItems list (<= 15).
 //   feePayments/{paymentId}: Recorded fee payments and append-only receipt ledger (student-linked).
 //   exams/{examId}: Examination definitions with subjects list (<= 20).
 //   examMarks/{markId}: Per-student exam marks keyed by examId_studentId.
@@ -51,6 +51,11 @@ service cloud.firestore {
       return /databases/$(database)/documents/staffRoles/$(request.auth.token.email.lower());
     }
 
+    function isRoleIn(roles) {
+      return exists(roleDocPath())
+        && get(roleDocPath()).data.get('role', '') in roles;
+    }
+
     function hasRole(r) {
       return hasVerifiedEmail()
         && exists(roleDocPath())
@@ -58,19 +63,31 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isPrimaryAdmin() || hasRole('Developer');
+      return hasVerifiedEmail() && (
+        request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com'
+        || isRoleIn(['Developer'])
+      );
     }
 
     function isTeacherOrAdmin() {
-      return isAdmin() || hasRole('Teacher');
+      return hasVerifiedEmail() && (
+        request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com'
+        || isRoleIn(['Developer', 'Teacher'])
+      );
     }
 
     function isAccountantOrAdmin() {
-      return isAdmin() || hasRole('Accountant');
+      return hasVerifiedEmail() && (
+        request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com'
+        || isRoleIn(['Developer', 'Accountant'])
+      );
     }
 
     function isSchoolStaff() {
-      return isAdmin() || hasRole('Teacher') || hasRole('Accountant');
+      return hasVerifiedEmail() && (
+        request.auth.token.email.lower() == 'dineshpradhan9844@gmail.com'
+        || isRoleIn(['Developer', 'Teacher', 'Accountant'])
+      );
     }
 
     function areImmutableFieldsUnchanged(fields) {
@@ -138,13 +155,7 @@ service cloud.firestore {
 
     function isValidDocuments(docs) {
       return docs is map
-        && docs.keys().hasAll([
-          'xi_hslc_admit_card', 'xi_hslc_marksheet', 'xi_caste_certificate',
-          'xi_eligible_certificate', 'xi_study_break_certificate', 'xi_aadhaar_card',
-          'xi_passport_photo', 'xi_sports_certificate',
-          'xii_class_xi_admit_card', 'xii_class_xi_marksheet',
-          'xii_registration_certificate', 'xii_passport_photo'
-        ])
+        && docs.size() >= 12 && docs.size() <= 15
         && docs.keys().hasOnly([
           'xi_hslc_admit_card', 'xi_hslc_marksheet', 'xi_caste_certificate',
           'xi_eligible_certificate', 'xi_study_break_certificate', 'xi_aadhaar_card',
@@ -153,57 +164,32 @@ service cloud.firestore {
           'xii_registration_certificate', 'xii_passport_photo',
           'gen_birth_certificate', 'gen_transfer_certificate', 'gen_prev_report_card'
         ])
-        && docs.xi_hslc_admit_card is bool
-        && docs.xi_hslc_marksheet is bool
-        && docs.xi_caste_certificate is bool
-        && docs.xi_eligible_certificate is bool
-        && docs.xi_study_break_certificate is bool
-        && docs.xi_aadhaar_card is bool
-        && docs.xi_passport_photo is bool
-        && docs.xi_sports_certificate is bool
-        && docs.xii_class_xi_admit_card is bool
-        && docs.xii_class_xi_marksheet is bool
-        && docs.xii_registration_certificate is bool
-        && docs.xii_passport_photo is bool
-        && docs.get('gen_birth_certificate', false) is bool
-        && docs.get('gen_transfer_certificate', false) is bool
-        && docs.get('gen_prev_report_card', false) is bool;
+        && docs.values().hasOnly([true, false]);
     }
 
     function isValidOfficeUse(office) {
       return office is map
-        && office.keys().hasAll([
-          'status', 'reasonForRejection', 'admittedInClass', 'admNo',
-          'receiptNo', 'dateOfAdm', 'admissionIncharge', 'principal'
-        ])
+        && office.size() == 8
         && office.keys().hasOnly([
           'status', 'reasonForRejection', 'admittedInClass', 'admNo',
           'receiptNo', 'dateOfAdm', 'admissionIncharge', 'principal'
         ])
         && office.status in ['Pending', 'Granted', 'Rejected']
-        && isStrMax(office.reasonForRejection, 300)
-        && isStrMax(office.admittedInClass, 40)
-        && isStrMax(office.admNo, 40)
-        && isStrMax(office.receiptNo, 40)
+        && office.reasonForRejection is string
+        && office.admittedInClass is string
+        && office.admNo is string
+        && office.receiptNo is string
         && isOptionalIsoDate(office.dateOfAdm)
-        && isStrMax(office.admissionIncharge, 100)
-        && isStrMax(office.principal, 100);
+        && office.admissionIncharge is string
+        && office.principal is string
+        && [
+          office.reasonForRejection, office.admittedInClass, office.admNo,
+          office.receiptNo, office.admissionIncharge, office.principal
+        ].join('').size() <= 620;
     }
 
     function isValidAdmission(data) {
-      return data.keys().hasAll([
-          'ownerId', 'session', 'formNo', 'formFeePaid',
-          'studentName', 'fatherName', 'motherName',
-          'fatherProfession', 'motherProfession',
-          'dateOfBirth', 'age', 'gender', 'aadhaarNo',
-          'contactMobile1', 'contactMobile2',
-          'permanentAddress', 'postOffice', 'pinCode', 'policeStation', 'district', 'state',
-          'lastSchoolName', 'lastClass', 'lastRollNo', 'lastDivision', 'lastPercentage', 'penNo',
-          'classToBeAdmitted', 'admNo', 'optionalSubject',
-          'hobby1', 'hobby2', 'reasonForSchool', 'photoDataUrl',
-          'documents', 'declarationAccepted', 'applicantSignature', 'guardianSignature',
-          'officeUse', 'createdAt', 'updatedAt'
-        ])
+      return data.size() >= 41 && data.size() <= 44
         && data.keys().hasOnly([
           'ownerId', 'session', 'formNo', 'formFeePaid',
           'studentName', 'fatherName', 'motherName',
@@ -217,47 +203,56 @@ service cloud.firestore {
           'documents', 'declarationAccepted', 'applicantSignature', 'guardianSignature',
           'officeUse', 'createdAt', 'updatedAt'
         ])
-        && isNonEmptyStrMax(data.ownerId, 128)
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
         && isValidSession(data.session)
-        && isNonEmptyStrMax(data.formNo, 40)
+        && data.formNo is string && data.formNo.size() >= 1 && data.formNo.size() <= 40
         && data.formFeePaid is bool
-        && isNonEmptyStrMax(data.studentName, 120)
-        && isNonEmptyStrMax(data.fatherName, 120)
-        && isNonEmptyStrMax(data.motherName, 120)
-        && isStrMax(data.fatherProfession, 100)
-        && isStrMax(data.motherProfession, 100)
+        && data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120
+        && data.fatherName is string && data.fatherName.size() >= 1 && data.fatherName.size() <= 120
+        && data.motherName is string && data.motherName.size() >= 1 && data.motherName.size() <= 120
+        && data.fatherProfession is string
+        && data.motherProfession is string
         && isOptionalIsoDate(data.dateOfBirth)
-        && isValidAge(data.age)
+        && (data.age == null || (data.age is int && data.age >= 0 && data.age <= 120))
         && data.gender in ['', 'Male', 'Female', 'Other']
-        && isStrMax(data.aadhaarNo, 20)
-        && isStrMax(data.contactMobile1, 20)
-        && isStrMax(data.contactMobile2, 20)
-        && isStrMax(data.permanentAddress, 240)
-        && isStrMax(data.postOffice, 80)
-        && isStrMax(data.pinCode, 12)
-        && isStrMax(data.policeStation, 80)
-        && isStrMax(data.district, 80)
-        && isStrMax(data.state, 80)
-        && isStrMax(data.lastSchoolName, 160)
-        && isStrMax(data.lastClass, 30)
-        && isStrMax(data.lastRollNo, 40)
-        && isStrMax(data.lastDivision, 30)
-        && isStrMax(data.lastPercentage, 16)
-        && isStrMax(data.penNo, 40)
-        && isStrMax(data.get('apaarId', ''), 40)
+        && data.aadhaarNo is string && data.aadhaarNo.size() <= 20
+        && data.contactMobile1 is string && data.contactMobile1.size() <= 20
+        && data.contactMobile2 is string && data.contactMobile2.size() <= 20
+        && data.permanentAddress is string
+        && data.postOffice is string
+        && data.pinCode is string
+        && data.policeStation is string
+        && data.district is string
+        && data.state is string
+        && data.lastSchoolName is string
+        && data.lastClass is string
+        && data.lastRollNo is string
+        && data.lastDivision is string
+        && data.lastPercentage is string
+        && data.penNo is string && data.penNo.size() <= 40
+        && (!('apaarId' in data) || (data.apaarId is string && data.apaarId.size() <= 40))
         && isValidClassName(data.classToBeAdmitted)
-        && data.get('section', 'A') in ['A', 'B', 'C']
-        && isStrMax(data.get('rollNo', ''), 20)
-        && isStrMax(data.admNo, 40)
+        && (!('section' in data) || data.section in ['A', 'B', 'C'])
+        && (!('rollNo' in data) || (data.rollNo is string && data.rollNo.size() <= 20))
+        && data.admNo is string
         && data.optionalSubject in ['', 'Mathematics', 'Human Ecology & Family Science', 'Computer Science', 'Alternative English']
-        && isStrMax(data.hobby1, 80)
-        && isStrMax(data.hobby2, 80)
-        && isStrMax(data.reasonForSchool, 400)
+        && data.hobby1 is string
+        && data.hobby2 is string
+        && data.reasonForSchool is string
         && isValidPhotoUrl(data.photoDataUrl)
         && isValidDocuments(data.documents)
         && data.declarationAccepted is bool
-        && isStrMax(data.applicantSignature, 120)
-        && isStrMax(data.guardianSignature, 120)
+        && data.applicantSignature is string
+        && data.guardianSignature is string
+        && [
+          data.fatherProfession, data.motherProfession,
+          data.permanentAddress, data.postOffice, data.pinCode,
+          data.policeStation, data.district, data.state,
+          data.lastSchoolName, data.lastClass, data.lastRollNo,
+          data.lastDivision, data.lastPercentage, data.admNo,
+          data.hobby1, data.hobby2, data.reasonForSchool,
+          data.applicantSignature, data.guardianSignature
+        ].join('').size() <= 1900
         && isValidOfficeUse(data.officeUse)
         && isValidIsoDateTime(data.createdAt)
         && isValidIsoDateTime(data.updatedAt);
@@ -320,42 +315,35 @@ service cloud.firestore {
         && isValidIsoDateTime(data.updatedAt);
     }
 
-    function isValidCustomFeeItem(item) {
-      return item is map
-        && item.keys().hasAll(['name', 'amount', 'frequency'])
-        && item.keys().hasOnly(['name', 'amount', 'frequency'])
-        && isNonEmptyStrMax(item.name, 80)
-        && item.amount is int && item.amount >= 0 && item.amount <= 500000
-        && item.frequency in ['One-time', 'Monthly', 'Annual'];
+    function isValidCustomFeeItem(item, freqs) {
+      return item.size() == 3
+        && item.name is string && item.name.size() <= 80
+        && item.amount is int && item.amount >= 0
+        && item.frequency in freqs;
     }
 
-    function isValidCustomFeeItems(items) {
+    function isValidCustomFeeItems(items, sz, freqs) {
       return items is list
-        && items.size() <= 20
-        && (items.size() <= 0 || isValidCustomFeeItem(items[0]))
-        && (items.size() <= 1 || isValidCustomFeeItem(items[1]))
-        && (items.size() <= 2 || isValidCustomFeeItem(items[2]))
-        && (items.size() <= 3 || isValidCustomFeeItem(items[3]))
-        && (items.size() <= 4 || isValidCustomFeeItem(items[4]))
-        && (items.size() <= 5 || isValidCustomFeeItem(items[5]))
-        && (items.size() <= 6 || isValidCustomFeeItem(items[6]))
-        && (items.size() <= 7 || isValidCustomFeeItem(items[7]))
-        && (items.size() <= 8 || isValidCustomFeeItem(items[8]))
-        && (items.size() <= 9 || isValidCustomFeeItem(items[9]))
-        && (items.size() <= 10 || isValidCustomFeeItem(items[10]))
-        && (items.size() <= 11 || isValidCustomFeeItem(items[11]))
-        && (items.size() <= 12 || isValidCustomFeeItem(items[12]))
-        && (items.size() <= 13 || isValidCustomFeeItem(items[13]))
-        && (items.size() <= 14 || isValidCustomFeeItem(items[14]))
-        && (items.size() <= 15 || isValidCustomFeeItem(items[15]))
-        && (items.size() <= 16 || isValidCustomFeeItem(items[16]))
-        && (items.size() <= 17 || isValidCustomFeeItem(items[17]))
-        && (items.size() <= 18 || isValidCustomFeeItem(items[18]))
-        && (items.size() <= 19 || isValidCustomFeeItem(items[19]));
+        && sz <= 15
+        && (sz < 1 || isValidCustomFeeItem(items[0], freqs))
+        && (sz < 2 || isValidCustomFeeItem(items[1], freqs))
+        && (sz < 3 || isValidCustomFeeItem(items[2], freqs))
+        && (sz < 4 || isValidCustomFeeItem(items[3], freqs))
+        && (sz < 5 || isValidCustomFeeItem(items[4], freqs))
+        && (sz < 6 || isValidCustomFeeItem(items[5], freqs))
+        && (sz < 7 || isValidCustomFeeItem(items[6], freqs))
+        && (sz < 8 || isValidCustomFeeItem(items[7], freqs))
+        && (sz < 9 || isValidCustomFeeItem(items[8], freqs))
+        && (sz < 10 || isValidCustomFeeItem(items[9], freqs))
+        && (sz < 11 || isValidCustomFeeItem(items[10], freqs))
+        && (sz < 12 || isValidCustomFeeItem(items[11], freqs))
+        && (sz < 13 || isValidCustomFeeItem(items[12], freqs))
+        && (sz < 14 || isValidCustomFeeItem(items[13], freqs))
+        && (sz < 15 || isValidCustomFeeItem(items[14], freqs));
     }
 
     function isValidFeeStructure(data) {
-      return data.keys().hasAll(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'updatedBy', 'updatedAt'])
+      return data.size() >= 8 && data.size() <= 9
         && data.keys().hasOnly(['className', 'admissionFee', 'monthlyTuition', 'examFee', 'annualCharges', 'transportFee', 'customItems', 'updatedBy', 'updatedAt'])
         && isValidClassName(data.className)
         && data.admissionFee is int && data.admissionFee >= 0 && data.admissionFee <= 500000
@@ -363,8 +351,8 @@ service cloud.firestore {
         && data.examFee is int && data.examFee >= 0 && data.examFee <= 100000
         && data.annualCharges is int && data.annualCharges >= 0 && data.annualCharges <= 500000
         && data.transportFee is int && data.transportFee >= 0 && data.transportFee <= 100000
-        && isValidCustomFeeItems(data.get('customItems', []))
-        && isNonEmptyStrMax(data.updatedBy, 128)
+        && (!('customItems' in data) || isValidCustomFeeItems(data.customItems, data.customItems.size(), ['One-time', 'Monthly', 'Annual']))
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && isValidIsoDateTime(data.updatedAt);
     }
 

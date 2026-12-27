@@ -174,7 +174,7 @@ export async function saveFeeStructure(structure: Omit<FeeStructure, 'id' | 'upd
           : ('One-time' as const),
     }))
     .filter((item) => item.name.length > 0)
-    .slice(0, 20);
+    .slice(0, 15);
   try {
     await setDoc(doc(db, 'feeStructures', id), {
       className: structure.className,

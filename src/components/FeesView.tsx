@@ -816,7 +816,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
             <div className="mt-5 border-t border-stone-200 pt-4">
               <div className="mb-2 flex items-center justify-between">
                 <h3 className="text-xs font-extrabold uppercase tracking-wider text-evergreen-900">
-                  Additional / Custom Fee Heads ({(draftStructure.customItems || []).length}/20)
+                  Additional / Custom Fee Heads ({(draftStructure.customItems || []).length}/15)
                 </h3>
               </div>
 
@@ -864,7 +864,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                 </p>
               )}
 
-              {isAdmin && (draftStructure.customItems || []).length < 20 && (
+              {isAdmin && (draftStructure.customItems || []).length < 15 && (
                 <div className="grid grid-cols-1 gap-2 rounded-lg border border-dashed border-stone-300 bg-stone-50/60 p-3 sm:grid-cols-12">
                   <input
                     type="text"
@@ -1109,7 +1109,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
 
               <div className="border-t border-stone-200 pt-3">
                 <div className="mb-2 font-extrabold uppercase tracking-wider text-evergreen-900">
-                  Custom Fee Items ({(modalDraft.customItems || []).length}/20)
+                  Custom Fee Items ({(modalDraft.customItems || []).length}/15)
                 </div>
                 {(modalDraft.customItems || []).map((item, idx) => (
                   <div
@@ -1164,7 +1164,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
                     type="button"
                     onClick={() => {
                       const trimmed = modalItemName.trim();
-                      if (!trimmed || (modalDraft.customItems || []).length >= 20) return;
+                      if (!trimmed || (modalDraft.customItems || []).length >= 15) return;
                       setModalDraft({
                         ...modalDraft,
                         customItems: [
