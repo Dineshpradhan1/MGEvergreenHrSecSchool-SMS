@@ -117,11 +117,28 @@ export default function App() {
     }
   });
 
+  const formatToastMessage = (message: string) => {
+    const trimmed = message.trim();
+    if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(trimmed) as { error?: string; operationType?: string; path?: string };
+        if (parsed.error) {
+          const context = [parsed.operationType, parsed.path].filter(Boolean).join(' ');
+          return context ? `${parsed.error} (${context})` : parsed.error;
+        }
+      } catch {
+        // Fall through to raw message
+      }
+    }
+    return message;
+  };
+
   const showToast = (type: Toast['type'], message: string) => {
-    setToast({ type, message });
+    const clean = formatToastMessage(message);
+    setToast({ type, message: clean });
     window.setTimeout(() => {
-      setToast((prev) => (prev?.message === message ? null : prev));
-    }, 4500);
+      setToast((prev) => (prev?.message === clean ? null : prev));
+    }, 5500);
   };
 
   useEffect(() => {
@@ -343,7 +360,7 @@ export default function App() {
       {/* Toast */}
       {toast && (
         <div
-          className="no-print fixed bottom-5 right-5 z-50 flex max-w-md items-center gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold shadow-xl"
+          className="no-print fixed bottom-4 right-4 z-50 flex w-[calc(100vw-2rem)] max-w-md items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-semibold shadow-xl sm:bottom-5 sm:right-5"
           style={{
             backgroundColor: toast.type === 'success' ? '#0a4227' : '#7f1d1d',
             borderColor: toast.type === 'success' ? '#d4a017' : '#fca5a5',
@@ -351,12 +368,14 @@ export default function App() {
           }}
         >
           {toast.type === 'success' ? (
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-gold-200" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-gold-200" />
           ) : (
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-200" />
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-200" />
           )}
-          <span className="flex-1 text-xs sm:text-sm">{toast.message}</span>
-          <button type="button" onClick={() => setToast(null)} className="opacity-80 hover:opacity-100">
+          <span className="min-w-0 flex-1 break-words text-xs leading-snug sm:text-sm">
+            {toast.message}
+          </span>
+          <button type="button" onClick={() => setToast(null)} className="shrink-0 opacity-80 hover:opacity-100">
             <X className="h-4 w-4" />
           </button>
         </div>

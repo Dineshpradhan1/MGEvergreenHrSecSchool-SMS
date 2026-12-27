@@ -92,41 +92,137 @@ export async function saveAdmission(
   const now = new Date().toISOString();
 
   const { id: recordId, ...recordWithoutId } = record;
-  const payload: Omit<AdmissionRecord, 'id'> = {
-    ...recordWithoutId,
-    ownerId: recordId ? recordWithoutId.ownerId || user.uid : user.uid,
-    studentName: record.studentName.trim().toUpperCase(),
-    fatherName: record.fatherName.trim().toUpperCase(),
-    motherName: record.motherName.trim().toUpperCase(),
-    formNo: record.formNo.trim(),
-    admNo: record.admNo.trim(),
-    section: record.section || 'A',
-    rollNo: (record.rollNo || '').trim(),
-    penNo: (record.penNo || '').trim().toUpperCase(),
-    apaarId: (record.apaarId || '').trim().toUpperCase(),
+  const trimMax = (val: unknown, maxLen: number) => String(val ?? '').trim().slice(0, maxLen);
+  const safeIsoDate = (val: unknown) => {
+    const s = String(val ?? '').trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+  };
+  const rawAge = record.age;
+  const safeAge =
+    rawAge === null || rawAge === undefined || Number.isNaN(Number(rawAge))
+      ? null
+      : Math.max(0, Math.min(120, Math.round(Number(rawAge))));
+
+  const rawSession = trimMax(record.session, 20);
+  const safeSession = /^\d{4}-\d{2,4}$/.test(rawSession)
+    ? rawSession
+    : DEFAULT_SETTINGS.activeSession;
+
+  const cleanDocs: DocumentChecklist = {
+    xi_hslc_admit_card: Boolean(record.documents?.xi_hslc_admit_card),
+    xi_hslc_marksheet: Boolean(record.documents?.xi_hslc_marksheet),
+    xi_caste_certificate: Boolean(record.documents?.xi_caste_certificate),
+    xi_eligible_certificate: Boolean(record.documents?.xi_eligible_certificate),
+    xi_study_break_certificate: Boolean(record.documents?.xi_study_break_certificate),
+    xi_aadhaar_card: Boolean(record.documents?.xi_aadhaar_card),
+    xi_passport_photo: Boolean(record.documents?.xi_passport_photo),
+    xi_sports_certificate: Boolean(record.documents?.xi_sports_certificate),
+    xii_class_xi_admit_card: Boolean(record.documents?.xii_class_xi_admit_card),
+    xii_class_xi_marksheet: Boolean(record.documents?.xii_class_xi_marksheet),
+    xii_registration_certificate: Boolean(record.documents?.xii_registration_certificate),
+    xii_passport_photo: Boolean(record.documents?.xii_passport_photo),
+    gen_birth_certificate: Boolean(record.documents?.gen_birth_certificate),
+    gen_transfer_certificate: Boolean(record.documents?.gen_transfer_certificate),
+    gen_prev_report_card: Boolean(record.documents?.gen_prev_report_card),
+  };
+
+  const allowedSubjects = new Set([
+    '',
+    'Mathematics',
+    'Human Ecology & Family Science',
+    'Computer Science',
+    'Alternative English',
+  ]);
+  const safeOptionalSubject = allowedSubjects.has(record.optionalSubject)
+    ? record.optionalSubject
+    : '';
+  const safeSection: AdmissionRecord['section'] =
+    record.section === 'B' || record.section === 'C' ? record.section : 'A';
+  const safeGender: AdmissionRecord['gender'] =
+    record.gender === 'Male' || record.gender === 'Female' || record.gender === 'Other'
+      ? record.gender
+      : '';
+  const safeStatus: AdmissionRecord['officeUse']['status'] =
+    record.officeUse?.status === 'Granted' || record.officeUse?.status === 'Rejected'
+      ? record.officeUse.status
+      : 'Pending';
+
+  const admNoClean = trimMax(record.admNo, 40);
+  const officeAdmNoClean = trimMax(record.officeUse?.admNo || admNoClean, 40);
+
+  const mutableFields = {
+    session: safeSession,
+    formNo: trimMax(record.formNo, 40),
+    formFeePaid: Boolean(record.formFeePaid),
+    studentName: trimMax(record.studentName, 120).toUpperCase(),
+    fatherName: trimMax(record.fatherName, 120).toUpperCase(),
+    motherName: trimMax(record.motherName, 120).toUpperCase(),
+    fatherProfession: trimMax(record.fatherProfession, 100),
+    motherProfession: trimMax(record.motherProfession, 100),
+    dateOfBirth: safeIsoDate(record.dateOfBirth),
+    age: safeAge,
+    gender: safeGender,
+    aadhaarNo: trimMax(record.aadhaarNo, 20),
+    contactMobile1: trimMax(record.contactMobile1, 20),
+    contactMobile2: trimMax(record.contactMobile2, 20),
+    permanentAddress: trimMax(record.permanentAddress, 240),
+    postOffice: trimMax(record.postOffice, 80),
+    pinCode: trimMax(record.pinCode, 12),
+    policeStation: trimMax(record.policeStation, 80),
+    district: trimMax(record.district, 80),
+    state: trimMax(record.state, 80),
+    lastSchoolName: trimMax(record.lastSchoolName, 160),
+    lastClass: trimMax(record.lastClass, 30),
+    lastRollNo: trimMax(record.lastRollNo, 40),
+    lastDivision: trimMax(record.lastDivision, 30),
+    lastPercentage: trimMax(record.lastPercentage, 16),
+    penNo: trimMax(record.penNo, 40).toUpperCase(),
+    apaarId: trimMax(record.apaarId, 40).toUpperCase(),
+    classToBeAdmitted: record.classToBeAdmitted,
+    section: safeSection,
+    rollNo: trimMax(record.rollNo, 20),
+    admNo: officeAdmNoClean || admNoClean,
+    optionalSubject: safeOptionalSubject,
+    hobby1: trimMax(record.hobby1, 80),
+    hobby2: trimMax(record.hobby2, 80),
+    reasonForSchool: trimMax(record.reasonForSchool, 400),
+    photoDataUrl: String(record.photoDataUrl ?? ''),
+    documents: cleanDocs,
+    declarationAccepted: Boolean(record.declarationAccepted),
+    applicantSignature: trimMax(record.applicantSignature, 120),
+    guardianSignature: trimMax(record.guardianSignature, 120),
     officeUse: {
-      ...record.officeUse,
-      admNo: (record.officeUse.admNo || record.admNo).trim(),
-      admittedInClass:
-        record.officeUse.status === 'Granted'
-          ? record.officeUse.admittedInClass || record.classToBeAdmitted
-          : record.officeUse.admittedInClass,
+      status: safeStatus,
+      reasonForRejection: trimMax(record.officeUse?.reasonForRejection, 300),
+      admittedInClass: trimMax(
+        safeStatus === 'Granted'
+          ? record.officeUse?.admittedInClass || record.classToBeAdmitted
+          : record.officeUse?.admittedInClass,
+        40
+      ),
+      admNo: officeAdmNoClean,
+      receiptNo: trimMax(record.officeUse?.receiptNo, 40),
+      dateOfAdm: safeIsoDate(record.officeUse?.dateOfAdm),
+      admissionIncharge: trimMax(record.officeUse?.admissionIncharge, 100),
+      principal: trimMax(record.officeUse?.principal, 100),
     },
     updatedAt: now,
-    createdAt: record.createdAt || now,
   };
 
   if (recordId) {
     const path = `${ADMISSIONS_COLLECTION}/${recordId}`;
     try {
-      await updateDoc(doc(db, ADMISSIONS_COLLECTION, recordId), {
-        ...payload,
-      });
+      await updateDoc(doc(db, ADMISSIONS_COLLECTION, recordId), mutableFields);
       return recordId;
     } catch (err) {
       handleFirestoreError(err, OperationType.UPDATE, path);
     }
   } else {
+    const payload: Omit<AdmissionRecord, 'id'> = {
+      ...mutableFields,
+      ownerId: user.uid,
+      createdAt: recordWithoutId.createdAt || now,
+    };
     try {
       const ref = await addDoc(collection(db, ADMISSIONS_COLLECTION), payload);
       if (settings) {

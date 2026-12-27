@@ -344,11 +344,12 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                   </label>
                   <input
                     type="number"
-                    min={10}
-                    max={99}
+                    min={1}
+                    max={120}
+                    step={1}
                     value={form.age ?? ''}
                     onChange={(e) =>
-                      updateField('age', e.target.value ? Number(e.target.value) : null)
+                      updateField('age', e.target.value ? Math.round(Number(e.target.value)) : null)
                     }
                     className="form-line-input text-center"
                   />
@@ -1025,8 +1026,8 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
               </div>
             </div>
 
-            <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              <div className="flex items-end gap-1.5">
+            <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-2.5 sm:grid-cols-2">
+              <div className="flex min-w-0 items-end gap-1.5">
                 <label className="whitespace-nowrap text-[11px] font-bold text-stone-800 sm:text-xs">
                   Admitted in Class:
                 </label>
@@ -1034,10 +1035,10 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                   type="text"
                   value={form.officeUse.admittedInClass}
                   onChange={(e) => updateOffice('admittedInClass', e.target.value)}
-                  className="form-line-input text-xs"
+                  className="form-line-input min-w-0 flex-1 text-xs"
                 />
               </div>
-              <div className="flex items-end gap-1.5">
+              <div className="flex min-w-0 items-end gap-1.5">
                 <label className="whitespace-nowrap text-[11px] font-bold text-stone-800 sm:text-xs">
                   Adm. No.:
                 </label>
@@ -1051,10 +1052,10 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                       officeUse: { ...form.officeUse, admNo: e.target.value },
                     })
                   }
-                  className="form-line-input text-xs font-semibold"
+                  className="form-line-input min-w-0 flex-1 text-xs font-semibold"
                 />
               </div>
-              <div className="flex items-end gap-1.5">
+              <div className="flex min-w-0 items-end gap-1.5">
                 <label className="whitespace-nowrap text-[11px] font-bold text-stone-800 sm:text-xs">
                   Receipt No.:
                 </label>
@@ -1062,10 +1063,10 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                   type="text"
                   value={form.officeUse.receiptNo}
                   onChange={(e) => updateOffice('receiptNo', e.target.value)}
-                  className="form-line-input text-xs"
+                  className="form-line-input min-w-0 flex-1 text-xs"
                 />
               </div>
-              <div className="flex items-end gap-1.5">
+              <div className="flex min-w-0 items-end gap-1.5">
                 <label className="whitespace-nowrap text-[11px] font-bold text-stone-800 sm:text-xs">
                   Date of Adm.:
                 </label>
@@ -1073,7 +1074,7 @@ export const AdmissionFormView: React.FC<AdmissionFormViewProps> = ({
                   type="date"
                   value={form.officeUse.dateOfAdm}
                   onChange={(e) => updateOffice('dateOfAdm', e.target.value)}
-                  className="form-line-input text-xs"
+                  className="form-line-input min-w-0 flex-1 text-xs"
                 />
               </div>
             </div>
